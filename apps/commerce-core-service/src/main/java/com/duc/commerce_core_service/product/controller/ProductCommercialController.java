@@ -1,0 +1,178 @@
+package com.duc.commerce_core_service.product.controller;
+
+import com.duc.commerce_core_service.common.api.ApiResponse;
+import com.duc.commerce_core_service.common.api.PageResponse;
+import com.duc.commerce_core_service.product.dto.request.CreateProductCommercialRequest;
+import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
+import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
+import com.duc.commerce_core_service.product.dto.response.ProductCommercialResponse;
+import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
+import com.duc.commerce_core_service.product.service.ProductCommercialService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+
+@Validated
+@RestController
+@RequestMapping("/api/v1/commerce/products-commercial")
+public class ProductCommercialController {
+    private static final Logger log = LoggerFactory.getLogger(ProductCommercialController.class);
+    private final ProductCommercialService service;
+
+    public ProductCommercialController(ProductCommercialService service) {
+        this.service = service;
+    }
+
+    /**
+     * Create product commercial master.
+     *
+     * Example:
+     * POST /api/v1/commerce/products-commercial
+     */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<ProductCommercialResponse> create(
+            @Valid @RequestBody CreateProductCommercialRequest request
+    ) {
+        log.info("Creating product commercial: {}", request);
+        ProductCommercialResponse response = service.create(request);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Search/list products commercial.
+     *
+     * Example:
+     * GET /api/v1/commerce/products-commercial?page=1&page_size=20
+     * GET /api/v1/commerce/products-commercial?keyword=KS-GM
+     * GET /api/v1/commerce/products-commercial?brand=Fitness
+     * GET /api/v1/commerce/products-commercial?status=ACTIVE
+     */
+    @GetMapping
+    public ApiResponse<PageResponse<ProductCommercialResponse>> search(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String brand,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) ProductCommercialStatus status,
+
+            @RequestParam(defaultValue = "1")
+            @Min(value = 1, message = "page must be greater than or equal to 1")
+            Integer page,
+
+            @RequestParam(name = "page_size", defaultValue = "20")
+            @Min(value = 1, message = "page_size must be greater than or equal to 1")
+            @Max(value = 100, message = "page_size must not exceed 100")
+            Integer pageSize
+    ) {
+        ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(
+                keyword,
+                brand,
+                categoryId,
+                status,
+                page,
+                pageSize
+        );
+
+        Page<ProductCommercialResponse> result = service.search(request);
+
+        return ApiResponse.success(PageResponse.from(result));
+    }
+
+    /**
+     * Get product commercial by id.
+     *
+     * Example:
+     * GET /api/v1/commerce/products-commercial/018fdc2a-...
+     */
+    @GetMapping("/{id}")
+    public ApiResponse<ProductCommercialResponse> getById(
+            @PathVariable UUID id
+    ) {
+        ProductCommercialResponse response = service.getById(id);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Get product commercial by product code.
+     *
+     * Example:
+     * GET /api/v1/commerce/products-commercial/code/KS-GM-G99
+     */
+    @GetMapping("/code/{productCode}")
+    public ApiResponse<ProductCommercialResponse> getByProductCode(
+            @PathVariable String productCode
+    ) {
+        ProductCommercialResponse response = service.getByProductCode(productCode);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Update product commercial basic info.
+     *
+     * Không cho update productCode ở API này.
+     * Vì productCode là business identifier, sau này còn dùng mapping với SKU/CMS/D365.
+     *
+     * Example:
+     * PATCH /api/v1/commerce/products-commercial/{id}
+     */
+    @PatchMapping("/{id}")
+    public ApiResponse<ProductCommercialResponse> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateProductCommercialRequest request
+    ) {
+        ProductCommercialResponse response = service.update(id, request);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Activate product commercial.
+     *
+     * Example:
+     * PATCH /api/v1/commerce/products-commercial/{id}/activate
+     */
+    @PatchMapping("/{id}/activate")
+    public ApiResponse<ProductCommercialResponse> activate(
+            @PathVariable UUID id
+    ) {
+        ProductCommercialResponse response = service.activate(id);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Deactivate product commercial.
+     *
+     * Example:
+     * PATCH /api/v1/commerce/products-commercial/{id}/deactivate
+     */
+    @PatchMapping("/{id}/deactivate")
+    public ApiResponse<ProductCommercialResponse> deactivate(
+            @PathVariable UUID id
+    ) {
+        ProductCommercialResponse response = service.deactivate(id);
+        return ApiResponse.success(response);
+    }
+
+    /**
+     * Soft delete product commercial.
+     *
+     * Example:
+     * DELETE /api/v1/commerce/products-commercial/{id}
+     */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @PathVariable UUID id
+    ) {
+        service.delete(id);
+    }
+}

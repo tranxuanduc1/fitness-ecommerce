@@ -1,0 +1,33 @@
+.PHONY: commerce-core-dev commerce-core-build commerce-core-up commerce-core-restart commerce-core-logs commerce-core-stop build-commerce-core up-commerce-core restart-commerce-core logs-commerce-core stop-commerce-core dev
+
+JAVA_HOME := /usr/lib/jvm/java-21-openjdk
+SPRING_DATASOURCE_URL := jdbc:postgresql://localhost:5432/commerce_core_db
+COMPOSE_FILE := infra/docker-compose/docker-compose.yml
+
+commerce-core-dev:
+	cd apps/commerce-core-service && JAVA_HOME=$(JAVA_HOME) SPRING_DATASOURCE_URL=$(SPRING_DATASOURCE_URL) ./gradlew bootRun --no-daemon
+
+commerce-core-build:
+	docker compose -f $(COMPOSE_FILE) build commerce-core-service
+
+commerce-core-up:
+	docker compose -f $(COMPOSE_FILE) up -d commerce-core-service
+
+commerce-core-restart:
+	docker compose -f $(COMPOSE_FILE) restart commerce-core-service
+
+commerce-core-logs:
+	docker compose -f $(COMPOSE_FILE) logs -f commerce-core-service
+
+commerce-core-stop:
+	docker compose -f $(COMPOSE_FILE) stop commerce-core-service
+
+build-commerce-core: commerce-core-build
+
+up-commerce-core: commerce-core-up
+
+restart-commerce-core: commerce-core-restart
+
+logs-commerce-core: commerce-core-logs
+
+dev: commerce-core-dev

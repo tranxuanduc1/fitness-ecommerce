@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: commerce-core-service
+  datasource:
+    url: jdbc:postgresql://postgres:5432/commerce_core_db
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8081}
