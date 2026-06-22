@@ -116,15 +116,7 @@ public class CouponService {
     public Page<Coupon> search(UUID promotionId, CouponStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (promotionId != null) {
-            return repository.findByPromotionIdAndDeletedAtIsNull(promotionId, pageable);
-        }
-
-        if (status != null) {
-            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
-        }
-
-        return repository.findByDeletedAtIsNull(pageable);
+        return repository.search(promotionId, status, pageable);
     }
 
     @Transactional(readOnly = true)

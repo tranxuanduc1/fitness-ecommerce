@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.lead.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
@@ -86,27 +88,14 @@ public class LeadService {
     public Page<Lead> search(UUID customerId, LeadStatus status, String phone, String email, String productCode, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (customerId != null) {
-            return repository.findByCustomerId(customerId, pageable);
-        }
-
-        if (status != null) {
-            return repository.findByStatus(status, pageable);
-        }
-
-        if (phone != null && !phone.isBlank()) {
-            return repository.findByPhone(phone, pageable);
-        }
-
-        if (email != null && !email.isBlank()) {
-            return repository.findByEmailIgnoreCase(email, pageable);
-        }
-
-        if (productCode != null && !productCode.isBlank()) {
-            return repository.findByProductCode(productCode, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(
+                customerId,
+                status,
+                normalize(phone),
+                normalize(email),
+                normalize(productCode),
+                pageable
+        );
     }
 
     @Transactional(readOnly = true)
@@ -140,4 +129,5 @@ public class LeadService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

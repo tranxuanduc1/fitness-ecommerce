@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.inventory.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.inventory.dto.request.CreateVirtualStockRuleRequest;
@@ -90,19 +92,7 @@ public class VirtualStockRuleService {
     public Page<VirtualStockRule> search(UUID skuId, String ruleName, VirtualStockRuleStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (skuId != null) {
-            return repository.findBySkuIdAndDeletedAtIsNull(skuId, pageable);
-        }
-
-        if (status != null) {
-            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
-        }
-
-        if (ruleName != null && !ruleName.isBlank()) {
-            return repository.findByRuleNameContainingIgnoreCaseAndDeletedAtIsNull(ruleName, pageable);
-        }
-
-        return repository.findByDeletedAtIsNull(pageable);
+        return repository.search(skuId, normalize(ruleName), status, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -167,4 +157,5 @@ public class VirtualStockRuleService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

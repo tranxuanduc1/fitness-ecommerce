@@ -1,11 +1,17 @@
 package com.duc.commerce_core_service.rbac.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.rbac.dto.request.AdminUserSearchRequest;
+import com.duc.commerce_core_service.rbac.dto.request.CreateAdminUserRequest;
+import com.duc.commerce_core_service.rbac.dto.response.AdminUserResponse;
 import com.duc.commerce_core_service.rbac.entity.AdminUser;
 import com.duc.commerce_core_service.rbac.entity.Role;
 import com.duc.commerce_core_service.rbac.enums.AdminUserStatus;
+import com.duc.commerce_core_service.rbac.mapper.AdminUserMapper;
 import com.duc.commerce_core_service.rbac.repository.AdminUserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,10 +29,26 @@ public class AdminUserService {
 
     private final AdminUserRepository repository;
     private final RoleService roleService;
+    private final AdminUserMapper mapper;
 
-    public AdminUserService(AdminUserRepository repository, RoleService roleService) {
+    public AdminUserService(AdminUserRepository repository, RoleService roleService, AdminUserMapper mapper) {
         this.repository = repository;
         this.roleService = roleService;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public AdminUserResponse create(CreateAdminUserRequest request) {
+        if (repository.existsByEmailIgnoreCaseAndDeletedAtIsNull(request.email())) {
+            throw new BusinessException(ErrorCode.ADMIN_USER_ALREADY_EXISTS, "Admin email already exists: " + request.email());
+        }
+
+        Set<Role> roles = request.roleIds() == null
+                ? Set.of()
+                : request.roleIds().stream()
+                        .map(roleService::findActiveById)
+                        .collect(java.util.stream.Collectors.toSet());
+        return mapper.toResponse(repository.save(mapper.toEntity(request, roles)));
     }
 
     @Transactional
@@ -52,6 +74,11 @@ public class AdminUserService {
     }
 
     @Transactional(readOnly = true)
+    public AdminUserResponse getResponseById(UUID id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
     public AdminUser getByEmail(String email) {
         return repository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -61,18 +88,20 @@ public class AdminUserService {
     }
 
     @Transactional(readOnly = true)
+    public AdminUserResponse getResponseByEmail(String email) {
+        return mapper.toResponse(getByEmail(email));
+    }
+
+    @Transactional(readOnly = true)
     public Page<AdminUser> search(String keyword, AdminUserStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (status != null) {
-            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
-        }
+        return repository.search(normalize(keyword), status, pageable);
+    }
 
-        if (keyword != null && !keyword.isBlank()) {
-            return repository.findByFullNameContainingIgnoreCaseAndDeletedAtIsNull(keyword, pageable);
-        }
-
-        return repository.findByDeletedAtIsNull(pageable);
+    @Transactional(readOnly = true)
+    public Page<AdminUserResponse> search(AdminUserSearchRequest request) {
+        return search(request.keyword(), request.status(), request.page(), request.pageSize()).map(mapper::toResponse);
     }
 
     @Transactional
@@ -84,6 +113,11 @@ public class AdminUserService {
     }
 
     @Transactional
+    public AdminUserResponse assignRoleResponse(UUID adminUserId, UUID roleId) {
+        return mapper.toResponse(assignRole(adminUserId, roleId));
+    }
+
+    @Transactional
     public AdminUser removeRole(UUID adminUserId, UUID roleId) {
         AdminUser user = findActiveById(adminUserId);
         user.getRoles().removeIf(role -> role.getId().equals(roleId));
@@ -91,10 +125,20 @@ public class AdminUserService {
     }
 
     @Transactional
+    public AdminUserResponse removeRoleResponse(UUID adminUserId, UUID roleId) {
+        return mapper.toResponse(removeRole(adminUserId, roleId));
+    }
+
+    @Transactional
     public AdminUser updateStatus(UUID id, AdminUserStatus status) {
         AdminUser user = findActiveById(id);
         user.setStatus(status);
         return repository.save(user);
+    }
+
+    @Transactional
+    public AdminUserResponse updateStatusResponse(UUID id, AdminUserStatus status) {
+        return mapper.toResponse(updateStatus(id, status));
     }
 
     @Transactional
@@ -117,4 +161,5 @@ public class AdminUserService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

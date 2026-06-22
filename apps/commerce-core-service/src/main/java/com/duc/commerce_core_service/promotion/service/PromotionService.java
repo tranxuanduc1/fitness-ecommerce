@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.promotion.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -100,15 +102,7 @@ public class PromotionService {
     public Page<Promotion> search(String keyword, PromotionStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (status != null) {
-            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
-        }
-
-        if (keyword != null && !keyword.isBlank()) {
-            return repository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(keyword, pageable);
-        }
-
-        return repository.findByDeletedAtIsNull(pageable);
+        return repository.search(normalize(keyword), status, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -155,4 +149,5 @@ public class PromotionService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

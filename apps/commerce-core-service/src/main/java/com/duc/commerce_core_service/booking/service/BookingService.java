@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.booking.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.booking.entity.Booking;
 import com.duc.commerce_core_service.booking.enums.BookingStatus;
 import com.duc.commerce_core_service.booking.dto.request.BookingSearchRequest;
@@ -108,27 +110,14 @@ public class BookingService {
     public Page<Booking> search(UUID customerId, BookingStatus status, String phone, String email, String showroomCode, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (customerId != null) {
-            return repository.findByCustomerId(customerId, pageable);
-        }
-
-        if (status != null) {
-            return repository.findByStatus(status, pageable);
-        }
-
-        if (phone != null && !phone.isBlank()) {
-            return repository.findByPhone(phone, pageable);
-        }
-
-        if (email != null && !email.isBlank()) {
-            return repository.findByEmailIgnoreCase(email, pageable);
-        }
-
-        if (showroomCode != null && !showroomCode.isBlank()) {
-            return repository.findByShowroomCode(showroomCode, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(
+                customerId,
+                status,
+                normalize(phone),
+                normalize(email),
+                normalize(showroomCode),
+                pageable
+        );
     }
 
     @Transactional
@@ -143,4 +132,5 @@ public class BookingService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

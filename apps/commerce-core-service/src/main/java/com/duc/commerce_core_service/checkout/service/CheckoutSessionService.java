@@ -99,19 +99,7 @@ public class CheckoutSessionService {
     public Page<CheckoutSession> search(UUID cartId, UUID customerId, CheckoutSessionStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (cartId != null) {
-            return repository.findByCartId(cartId, pageable);
-        }
-
-        if (customerId != null) {
-            return repository.findByCustomerId(customerId, pageable);
-        }
-
-        if (status != null) {
-            return repository.findByStatus(status, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(cartId, customerId, status, pageable);
     }
 
     @Transactional(readOnly = true)

@@ -91,23 +91,7 @@ public class CouponUsageService {
     public Page<CouponUsage> search(UUID couponId, UUID customerId, UUID cartId, UUID checkoutSessionId, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (couponId != null) {
-            return repository.findByCouponId(couponId, pageable);
-        }
-
-        if (customerId != null) {
-            return repository.findByCustomerId(customerId, pageable);
-        }
-
-        if (cartId != null) {
-            return repository.findByCartId(cartId, pageable);
-        }
-
-        if (checkoutSessionId != null) {
-            return repository.findByCheckoutSessionId(checkoutSessionId, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(couponId, customerId, cartId, checkoutSessionId, pageable);
     }
 
     @Transactional(readOnly = true)

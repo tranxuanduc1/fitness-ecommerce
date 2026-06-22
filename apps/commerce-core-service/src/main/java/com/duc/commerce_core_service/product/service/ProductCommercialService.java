@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.product.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -77,26 +79,17 @@ public class ProductCommercialService {
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
 
-        Page<ProductCommercial> page;
-
-        if (request.status() != null) {
-            page = repository.findByStatusAndDeletedAtIsNull(request.status(), pageable);
-        } else if (request.brand() != null && !request.brand().isBlank()) {
-            page = repository.findByBrandContainingIgnoreCaseAndDeletedAtIsNull(
-                    request.brand(),
-                    pageable
-            );
-        } else if (request.keyword() != null && !request.keyword().isBlank()) {
-            page = repository.findByProductCodeContainingIgnoreCaseAndDeletedAtIsNull(
-                    request.keyword(),
-                    pageable
-            );
-        } else {
-            page = repository.findByDeletedAtIsNull(pageable);
-        }
+        Page<ProductCommercial> page = repository.search(
+                normalize(request.keyword()),
+                normalize(request.brand()),
+                request.categoryId(),
+                request.status(),
+                pageable
+        );
 
         return page.map(mapper::toResponse);
     }
+
 
     @Transactional
     public ProductCommercialResponse update(

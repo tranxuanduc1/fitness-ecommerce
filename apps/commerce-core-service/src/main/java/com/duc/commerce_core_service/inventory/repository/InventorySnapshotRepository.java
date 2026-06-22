@@ -5,6 +5,8 @@ import com.duc.commerce_core_service.inventory.enums.InventorySource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,4 +21,16 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
     Page<InventorySnapshot> findByWarehouseCode(String warehouseCode, Pageable pageable);
 
     Page<InventorySnapshot> findBySource(InventorySource source, Pageable pageable);
+
+    @Query("""
+            SELECT i
+            FROM InventorySnapshot i
+            WHERE (:warehouseCode IS NULL OR :warehouseCode = '' OR i.warehouseCode = :warehouseCode)
+              AND (:source IS NULL OR i.source = :source)
+            """)
+    Page<InventorySnapshot> search(
+            @Param("warehouseCode") String warehouseCode,
+            @Param("source") InventorySource source,
+            Pageable pageable
+    );
 }

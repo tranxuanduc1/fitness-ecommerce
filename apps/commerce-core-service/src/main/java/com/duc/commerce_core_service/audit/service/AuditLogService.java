@@ -1,7 +1,13 @@
 package com.duc.commerce_core_service.audit.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.audit.entity.AuditLog;
 import com.duc.commerce_core_service.audit.enums.AuditActorType;
+import com.duc.commerce_core_service.audit.dto.request.AuditLogSearchRequest;
+import com.duc.commerce_core_service.audit.dto.request.CreateAuditLogRequest;
+import com.duc.commerce_core_service.audit.dto.response.AuditLogResponse;
+import com.duc.commerce_core_service.audit.mapper.AuditLogMapper;
 import com.duc.commerce_core_service.audit.repository.AuditLogRepository;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -19,9 +25,16 @@ import java.util.UUID;
 public class AuditLogService {
 
     private final AuditLogRepository repository;
+    private final AuditLogMapper mapper;
 
-    public AuditLogService(AuditLogRepository repository) {
+    public AuditLogService(AuditLogRepository repository, AuditLogMapper mapper) {
         this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public AuditLogResponse record(CreateAuditLogRequest request) {
+        return mapper.toResponse(repository.save(mapper.toEntity(request)));
     }
 
     @Transactional
@@ -59,6 +72,11 @@ public class AuditLogService {
     }
 
     @Transactional(readOnly = true)
+    public AuditLogResponse getResponseById(UUID id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
     public Page<AuditLog> search(
             UUID actorId,
             AuditActorType actorType,
@@ -70,27 +88,27 @@ public class AuditLogService {
     ) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (actorId != null) {
-            return repository.findByActorId(actorId, pageable);
-        }
+        return repository.search(
+                actorId,
+                actorType,
+                normalize(action),
+                normalize(resourceType),
+                resourceId,
+                pageable
+        );
+    }
 
-        if (actorType != null) {
-            return repository.findByActorType(actorType, pageable);
-        }
-
-        if (action != null && !action.isBlank()) {
-            return repository.findByAction(action, pageable);
-        }
-
-        if (resourceType != null && resourceId != null) {
-            return repository.findByResourceTypeAndResourceId(resourceType, resourceId, pageable);
-        }
-
-        if (resourceType != null && !resourceType.isBlank()) {
-            return repository.findByResourceType(resourceType, pageable);
-        }
-
-        return repository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<AuditLogResponse> search(AuditLogSearchRequest request) {
+        return search(
+                request.actorId(),
+                request.actorType(),
+                request.action(),
+                request.resourceType(),
+                request.resourceId(),
+                request.page(),
+                request.pageSize()
+        ).map(mapper::toResponse);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
@@ -98,4 +116,5 @@ public class AuditLogService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

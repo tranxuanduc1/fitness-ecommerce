@@ -1,9 +1,15 @@
 package com.duc.commerce_core_service.rbac.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.rbac.dto.request.CreatePermissionRequest;
+import com.duc.commerce_core_service.rbac.dto.request.PermissionSearchRequest;
+import com.duc.commerce_core_service.rbac.dto.response.PermissionResponse;
 import com.duc.commerce_core_service.rbac.entity.Permission;
+import com.duc.commerce_core_service.rbac.mapper.PermissionMapper;
 import com.duc.commerce_core_service.rbac.repository.PermissionRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,9 +25,20 @@ import java.util.UUID;
 public class PermissionService {
 
     private final PermissionRepository repository;
+    private final PermissionMapper mapper;
 
-    public PermissionService(PermissionRepository repository) {
+    public PermissionService(PermissionRepository repository, PermissionMapper mapper) {
         this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public PermissionResponse create(CreatePermissionRequest request) {
+        if (repository.existsByPermissionCodeAndDeletedAtIsNull(request.permissionCode())) {
+            throw new BusinessException(ErrorCode.PERMISSION_ALREADY_EXISTS, "Permission code already exists: " + request.permissionCode());
+        }
+
+        return mapper.toResponse(repository.save(mapper.toEntity(request)));
     }
 
     @Transactional
@@ -43,6 +60,11 @@ public class PermissionService {
     }
 
     @Transactional(readOnly = true)
+    public PermissionResponse getResponseById(UUID id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
     public Permission getByCode(String permissionCode) {
         return repository.findByPermissionCodeAndDeletedAtIsNull(permissionCode)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -52,11 +74,19 @@ public class PermissionService {
     }
 
     @Transactional(readOnly = true)
+    public PermissionResponse getResponseByCode(String permissionCode) {
+        return mapper.toResponse(getByCode(permissionCode));
+    }
+
+    @Transactional(readOnly = true)
     public Page<Permission> search(String keyword, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
-        return keyword == null || keyword.isBlank()
-                ? repository.findByDeletedAtIsNull(pageable)
-                : repository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(keyword, pageable);
+        return repository.search(normalize(keyword), pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PermissionResponse> search(PermissionSearchRequest request) {
+        return search(request.keyword(), request.page(), request.pageSize()).map(mapper::toResponse);
     }
 
     @Transactional
@@ -79,4 +109,5 @@ public class PermissionService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

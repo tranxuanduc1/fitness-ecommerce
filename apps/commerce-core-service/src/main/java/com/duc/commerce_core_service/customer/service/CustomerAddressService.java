@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.customer.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.dto.request.CreateCustomerAddressRequest;
@@ -98,15 +100,7 @@ public class CustomerAddressService {
     public Page<CustomerAddress> search(UUID customerId, String receiverPhone, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (customerId != null) {
-            return repository.findByCustomerIdAndDeletedAtIsNull(customerId, pageable);
-        }
-
-        if (receiverPhone != null && !receiverPhone.isBlank()) {
-            return repository.findByReceiverPhoneAndDeletedAtIsNull(receiverPhone, pageable);
-        }
-
-        return repository.findByDeletedAtIsNull(pageable);
+        return repository.search(customerId, normalize(receiverPhone), pageable);
     }
 
     @Transactional(readOnly = true)
@@ -169,4 +163,5 @@ public class CustomerAddressService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

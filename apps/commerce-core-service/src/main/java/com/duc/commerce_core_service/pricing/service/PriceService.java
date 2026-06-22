@@ -121,19 +121,7 @@ public class PriceService {
     public Page<Price> search(PriceStatus status, CurrencyCode currency, PriceSource source, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (status != null) {
-            return repository.findByStatus(status, pageable);
-        }
-
-        if (currency != null) {
-            return repository.findByCurrency(currency, pageable);
-        }
-
-        if (source != null) {
-            return repository.findBySource(source, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(status, currency, source, pageable);
     }
 
     @Transactional(readOnly = true)

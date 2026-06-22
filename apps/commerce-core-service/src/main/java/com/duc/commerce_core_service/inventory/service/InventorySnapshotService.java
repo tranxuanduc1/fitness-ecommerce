@@ -1,5 +1,7 @@
 package com.duc.commerce_core_service.inventory.service;
 
+import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
+
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.inventory.dto.request.InventorySnapshotSearchRequest;
@@ -93,15 +95,7 @@ public class InventorySnapshotService {
     public Page<InventorySnapshot> search(String warehouseCode, InventorySource source, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
-        if (warehouseCode != null && !warehouseCode.isBlank()) {
-            return repository.findByWarehouseCode(warehouseCode, pageable);
-        }
-
-        if (source != null) {
-            return repository.findBySource(source, pageable);
-        }
-
-        return repository.findAll(pageable);
+        return repository.search(normalize(warehouseCode), source, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -123,4 +117,5 @@ public class InventorySnapshotService {
         int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
+
 }

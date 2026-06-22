@@ -120,76 +120,39 @@ class ProductCommercialServiceTest {
     }
 
     @Test
-    void searchUsesStatusBeforeOtherFilters() {
+    void searchPassesAllFiltersToRepositorySearch() {
+        UUID categoryId = UUID.randomUUID();
         ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(
-                "KS",
-                "Kingsport",
-                UUID.randomUUID(),
+                "  KS  ",
+                "  Kingsport  ",
+                categoryId,
                 ProductCommercialStatus.ACTIVE,
                 2,
                 10
         );
         ProductCommercial product = product("KS-GM-G99");
-        when(repository.findByStatusAndDeletedAtIsNull(any(), any()))
+        when(repository.search(any(), any(), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(product)));
         when(mapper.toResponse(product)).thenReturn(response(product));
 
         service.search(request);
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
-        verify(repository).findByStatusAndDeletedAtIsNull(eq(ProductCommercialStatus.ACTIVE), pageableCaptor.capture());
+        verify(repository).search(
+                eq("KS"),
+                eq("Kingsport"),
+                eq(categoryId),
+                eq(ProductCommercialStatus.ACTIVE),
+                pageableCaptor.capture()
+        );
         assertThat(pageableCaptor.getValue().getPageNumber()).isEqualTo(1);
         assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(10);
         assertThat(pageableCaptor.getValue().getSort().getOrderFor("createdAt").getDirection().isDescending())
                 .isTrue();
-        verify(repository, never()).findByBrandContainingIgnoreCaseAndDeletedAtIsNull(any(), any());
-        verify(repository, never()).findByProductCodeContainingIgnoreCaseAndDeletedAtIsNull(any(), any());
     }
 
     @Test
-    void searchUsesBrandWhenStatusIsNotProvided() {
-        ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(
-                "KS",
-                "Kingsport",
-                null,
-                null,
-                1,
-                20
-        );
-        when(repository.findByBrandContainingIgnoreCaseAndDeletedAtIsNull(any(), any()))
-                .thenReturn(new PageImpl<>(List.of()));
-
-        service.search(request);
-
-        verify(repository).findByBrandContainingIgnoreCaseAndDeletedAtIsNull(
-                eq("Kingsport"),
-                any()
-        );
-    }
-
-    @Test
-    void searchUsesKeywordWhenStatusAndBrandAreBlank() {
-        ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(
-                "KS-GM",
-                " ",
-                null,
-                null,
-                1,
-                20
-        );
-        when(repository.findByProductCodeContainingIgnoreCaseAndDeletedAtIsNull(any(), any()))
-                .thenReturn(new PageImpl<>(List.of()));
-
-        service.search(request);
-
-        verify(repository).findByProductCodeContainingIgnoreCaseAndDeletedAtIsNull(
-                eq("KS-GM"),
-                any()
-        );
-    }
-
-    @Test
-    void searchUsesAllActiveProductsWhenNoFilterIsProvided() {
+    void searchPassesNullFiltersToRepositorySearch() {
         ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(
                 null,
                 null,
@@ -198,11 +161,11 @@ class ProductCommercialServiceTest {
                 null,
                 null
         );
-        when(repository.findByDeletedAtIsNull(any())).thenReturn(new PageImpl<>(List.of()));
+        when(repository.search(any(), any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
 
         service.search(request);
 
-        verify(repository).findByDeletedAtIsNull(any());
+        verify(repository).search(eq(null), eq(null), eq(null), eq(null), any());
     }
 
     @Test
