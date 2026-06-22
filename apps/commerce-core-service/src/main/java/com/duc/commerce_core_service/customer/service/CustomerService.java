@@ -1,0 +1,176 @@
+package com.duc.commerce_core_service.customer.service;
+
+import com.duc.commerce_core_service.common.exception.BusinessException;
+import com.duc.commerce_core_service.common.exception.ErrorCode;
+import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.customer.dto.request.CreateCustomerRequest;
+import com.duc.commerce_core_service.customer.dto.request.CustomerSearchRequest;
+import com.duc.commerce_core_service.customer.dto.request.UpdateCustomerRequest;
+import com.duc.commerce_core_service.customer.dto.response.CustomerResponse;
+import com.duc.commerce_core_service.customer.entity.Customer;
+import com.duc.commerce_core_service.customer.enums.CustomerStatus;
+import com.duc.commerce_core_service.customer.mapper.CustomerMapper;
+import com.duc.commerce_core_service.customer.repository.CustomerRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Service
+public class CustomerService {
+
+    private final CustomerRepository repository;
+    private final CustomerMapper mapper;
+
+    public CustomerService(CustomerRepository repository, CustomerMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public CustomerResponse create(CreateCustomerRequest request) {
+        validateUniqueContact(request.phone(), request.email(), null);
+        return mapper.toResponse(repository.save(mapper.toEntity(request)));
+    }
+
+    @Transactional
+    public Customer create(String phone, String email, String fullName) {
+        validateUniqueContact(phone, email, null);
+
+        Customer customer = new Customer();
+        customer.setPhone(phone);
+        customer.setEmail(email);
+        customer.setFullName(fullName);
+        customer.setStatus(CustomerStatus.ACTIVE);
+        return repository.save(customer);
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getById(UUID id) {
+        return findActiveById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse getResponseById(UUID id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse getResponseByPhone(String phone) {
+        return mapper.toResponse(getByPhone(phone));
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse getResponseByEmail(String email) {
+        return mapper.toResponse(getByEmail(email));
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getByPhone(String phone) {
+        return repository.findByPhoneAndDeletedAtIsNull(phone)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CUSTOMER_NOT_FOUND,
+                        "Customer not found with phone: " + phone
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getByEmail(String email) {
+        return repository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CUSTOMER_NOT_FOUND,
+                        "Customer not found with email: " + email
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Customer> search(String keyword, CustomerStatus status, Integer page, Integer pageSize) {
+        Pageable pageable = pageable(page, pageSize);
+
+        if (status != null) {
+            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            return repository.findByFullNameContainingIgnoreCaseAndDeletedAtIsNull(keyword, pageable);
+        }
+
+        return repository.findByDeletedAtIsNull(pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> search(CustomerSearchRequest request) {
+        return search(request.keyword(), request.status(), request.page(), request.pageSize()).map(mapper::toResponse);
+    }
+
+    @Transactional
+    public Customer update(UUID id, String phone, String email, String fullName) {
+        Customer customer = findActiveById(id);
+        validateUniqueContact(phone, email, id);
+
+        customer.setPhone(phone);
+        customer.setEmail(email);
+        customer.setFullName(fullName);
+        return repository.save(customer);
+    }
+
+    @Transactional
+    public CustomerResponse update(UUID id, UpdateCustomerRequest request) {
+        Customer customer = findActiveById(id);
+        validateUniqueContact(request.phone(), request.email(), id);
+        mapper.updateEntity(customer, request);
+        return mapper.toResponse(repository.save(customer));
+    }
+
+    @Transactional
+    public CustomerResponse updateStatusResponse(UUID id, CustomerStatus status) {
+        return mapper.toResponse(updateStatus(id, status));
+    }
+
+    @Transactional
+    public Customer updateStatus(UUID id, CustomerStatus status) {
+        Customer customer = findActiveById(id);
+        customer.setStatus(status);
+        return repository.save(customer);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Customer customer = findActiveById(id);
+        customer.setDeletedAt(OffsetDateTime.now());
+        repository.save(customer);
+    }
+
+    Customer findActiveById(UUID id) {
+        return repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CUSTOMER_NOT_FOUND,
+                        "Customer not found with id: " + id
+                ));
+    }
+
+    private void validateUniqueContact(String phone, String email, UUID currentId) {
+        if (phone != null && repository.findByPhoneAndDeletedAtIsNull(phone)
+                .filter(customer -> !customer.getId().equals(currentId))
+                .isPresent()) {
+            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer phone already exists: " + phone);
+        }
+
+        if (email != null && repository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+                .filter(customer -> !customer.getId().equals(currentId))
+                .isPresent()) {
+            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer email already exists: " + email);
+        }
+    }
+
+    private Pageable pageable(Integer page, Integer pageSize) {
+        int safePage = page == null || page < 1 ? 0 : page - 1;
+        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
+        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+}

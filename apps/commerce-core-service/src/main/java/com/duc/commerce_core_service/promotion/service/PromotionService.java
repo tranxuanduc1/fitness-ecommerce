@@ -1,0 +1,158 @@
+package com.duc.commerce_core_service.promotion.service;
+
+import com.duc.commerce_core_service.common.exception.BusinessException;
+import com.duc.commerce_core_service.common.exception.ErrorCode;
+import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.promotion.dto.request.CreatePromotionRequest;
+import com.duc.commerce_core_service.promotion.dto.request.PromotionSearchRequest;
+import com.duc.commerce_core_service.promotion.dto.request.UpdatePromotionRequest;
+import com.duc.commerce_core_service.promotion.dto.response.PromotionResponse;
+import com.duc.commerce_core_service.promotion.entity.Promotion;
+import com.duc.commerce_core_service.promotion.enums.DiscountType;
+import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
+import com.duc.commerce_core_service.promotion.mapper.PromotionMapper;
+import com.duc.commerce_core_service.promotion.repository.PromotionRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+@Service
+public class PromotionService {
+
+    private final PromotionRepository repository;
+    private final PromotionMapper mapper;
+
+    public PromotionService(PromotionRepository repository, PromotionMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    @Transactional
+    public PromotionResponse create(CreatePromotionRequest request) {
+        if (repository.existsByPromotionCodeAndDeletedAtIsNull(request.promotionCode())) {
+            throw new BusinessException(ErrorCode.PROMOTION_ALREADY_EXISTS, "Promotion code already exists: " + request.promotionCode());
+        }
+        return mapper.toResponse(repository.save(mapper.toEntity(request)));
+    }
+
+    @Transactional
+    public Promotion create(
+            String promotionCode,
+            String name,
+            String description,
+            DiscountType discountType,
+            BigDecimal discountValue,
+            BigDecimal maxDiscountAmount,
+            BigDecimal minOrderAmount,
+            OffsetDateTime startsAt,
+            OffsetDateTime endsAt
+    ) {
+        if (repository.existsByPromotionCodeAndDeletedAtIsNull(promotionCode)) {
+            throw new BusinessException(ErrorCode.PROMOTION_ALREADY_EXISTS, "Promotion code already exists: " + promotionCode);
+        }
+
+        Promotion promotion = new Promotion();
+        promotion.setPromotionCode(promotionCode);
+        promotion.setName(name);
+        promotion.setDescription(description);
+        promotion.setDiscountType(discountType);
+        promotion.setDiscountValue(discountValue);
+        promotion.setMaxDiscountAmount(maxDiscountAmount);
+        promotion.setMinOrderAmount(minOrderAmount);
+        promotion.setStartsAt(startsAt == null ? OffsetDateTime.now() : startsAt);
+        promotion.setEndsAt(endsAt);
+        promotion.setStatus(PromotionStatus.ACTIVE);
+        return repository.save(promotion);
+    }
+
+    @Transactional(readOnly = true)
+    public Promotion getById(UUID id) {
+        return findActiveById(id);
+    }
+
+    @Transactional(readOnly = true)
+    public PromotionResponse getResponseById(UUID id) {
+        return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
+    public Promotion getByCode(String promotionCode) {
+        return repository.findByPromotionCodeAndDeletedAtIsNull(promotionCode)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.PROMOTION_NOT_FOUND,
+                        "Promotion not found with code: " + promotionCode
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public PromotionResponse getResponseByCode(String promotionCode) {
+        return mapper.toResponse(getByCode(promotionCode));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Promotion> search(String keyword, PromotionStatus status, Integer page, Integer pageSize) {
+        Pageable pageable = pageable(page, pageSize);
+
+        if (status != null) {
+            return repository.findByStatusAndDeletedAtIsNull(status, pageable);
+        }
+
+        if (keyword != null && !keyword.isBlank()) {
+            return repository.findByNameContainingIgnoreCaseAndDeletedAtIsNull(keyword, pageable);
+        }
+
+        return repository.findByDeletedAtIsNull(pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<PromotionResponse> search(PromotionSearchRequest request) {
+        return search(request.keyword(), request.status(), request.page(), request.pageSize()).map(mapper::toResponse);
+    }
+
+    @Transactional
+    public PromotionResponse update(UUID id, UpdatePromotionRequest request) {
+        Promotion promotion = findActiveById(id);
+        mapper.updateEntity(promotion, request);
+        return mapper.toResponse(repository.save(promotion));
+    }
+
+    @Transactional
+    public Promotion updateStatus(UUID id, PromotionStatus status) {
+        Promotion promotion = findActiveById(id);
+        promotion.setStatus(status);
+        return repository.save(promotion);
+    }
+
+    @Transactional
+    public PromotionResponse updateStatusResponse(UUID id, PromotionStatus status) {
+        return mapper.toResponse(updateStatus(id, status));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Promotion promotion = findActiveById(id);
+        promotion.setDeletedAt(OffsetDateTime.now());
+        repository.save(promotion);
+    }
+
+    Promotion findActiveById(UUID id) {
+        return repository.findByIdAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.PROMOTION_NOT_FOUND,
+                        "Promotion not found with id: " + id
+                ));
+    }
+
+    private Pageable pageable(Integer page, Integer pageSize) {
+        int safePage = page == null || page < 1 ? 0 : page - 1;
+        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
+        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+}

@@ -55,6 +55,10 @@ public class ProductCommercial extends SoftDeletableEntity {
     public void prePersist() {
         super.onCreate();
 
+        if (this.name == null || this.name.isBlank()) {
+            this.name = this.productCode;
+        }
+
         if (this.status == null) {
             this.status = ProductCommercialStatus.ACTIVE;
         }
@@ -64,6 +68,7 @@ public class ProductCommercial extends SoftDeletableEntity {
         }
     }
 
+    @PreUpdate
     public void preUpdate() {
         super.onUpdate();
     }
