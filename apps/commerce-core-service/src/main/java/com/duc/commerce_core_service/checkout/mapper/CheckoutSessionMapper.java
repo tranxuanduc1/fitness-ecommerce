@@ -1,13 +1,21 @@
 package com.duc.commerce_core_service.checkout.mapper;
 
+import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionItemResponse;
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionResponse;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
+import com.duc.commerce_core_service.checkout.entity.CheckoutSessionItem;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Component
 public class CheckoutSessionMapper {
 
     public CheckoutSessionResponse toResponse(CheckoutSession session) {
+        return toResponse(session, List.of());
+    }
+
+    public CheckoutSessionResponse toResponse(CheckoutSession session, List<CheckoutSessionItem> items) {
         return new CheckoutSessionResponse(
                 session.getId(),
                 session.getCart().getId(),
@@ -17,12 +25,28 @@ public class CheckoutSessionMapper {
                 session.getSubtotalAmount(),
                 session.getDiscountAmount(),
                 session.getShippingFee(),
+                session.getInstallFee(),
                 session.getTotalAmount(),
                 session.getCouponCode(),
                 session.getReservedUntil(),
                 session.getExpiresAt(),
+                items.stream().map(this::toItemResponse).toList(),
                 session.getCreatedAt(),
                 session.getUpdatedAt()
+        );
+    }
+
+    public CheckoutSessionItemResponse toItemResponse(CheckoutSessionItem item) {
+        return new CheckoutSessionItemResponse(
+                item.getId(),
+                item.getCheckoutSession().getId(),
+                item.getSku().getId(),
+                item.getQuantity(),
+                item.getUnitPrice(),
+                item.getPromotionDiscountAmount(),
+                item.getLineTotal(),
+                item.getCreatedAt(),
+                item.getUpdatedAt()
         );
     }
 }

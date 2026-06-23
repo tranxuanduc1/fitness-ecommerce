@@ -18,6 +18,13 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
 
     Optional<InventorySnapshot> findBySkuIdAndWarehouseCode(UUID skuId, String warehouseCode);
 
+    @Query("""
+            SELECT COALESCE(SUM(i.d365Stock), 0)
+            FROM InventorySnapshot i
+            WHERE i.sku.id = :skuId
+            """)
+    int sumD365StockBySkuId(@Param("skuId") UUID skuId);
+
     Page<InventorySnapshot> findByWarehouseCode(String warehouseCode, Pageable pageable);
 
     Page<InventorySnapshot> findBySource(InventorySource source, Pageable pageable);

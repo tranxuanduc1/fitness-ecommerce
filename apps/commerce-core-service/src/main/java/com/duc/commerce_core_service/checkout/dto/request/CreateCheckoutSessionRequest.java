@@ -16,6 +16,9 @@ public record CreateCheckoutSessionRequest(
         @PositiveOrZero(message = "Shipping fee must be zero or greater")
         BigDecimal shippingFee,
 
+        @PositiveOrZero(message = "Install fee must be zero or greater")
+        BigDecimal installFee,
+
         OffsetDateTime expiresAt
 ) {
 }

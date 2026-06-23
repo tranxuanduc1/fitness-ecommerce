@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.checkout.controller;
 
 import com.duc.commerce_core_service.checkout.dto.request.CheckoutSessionSearchRequest;
 import com.duc.commerce_core_service.checkout.dto.request.CreateCheckoutSessionRequest;
+import com.duc.commerce_core_service.checkout.dto.request.PrepareCheckoutRequest;
 import com.duc.commerce_core_service.checkout.dto.request.ReserveCheckoutSessionRequest;
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionResponse;
 import com.duc.commerce_core_service.checkout.enums.CheckoutSessionStatus;
@@ -32,6 +33,12 @@ public class CheckoutSessionController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CheckoutSessionResponse> create(@Valid @RequestBody CreateCheckoutSessionRequest request) {
         return ApiResponse.success(service.create(request));
+    }
+
+    @PostMapping("/prepare")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<CheckoutSessionResponse> prepare(@Valid @RequestBody PrepareCheckoutRequest request) {
+        return ApiResponse.success(service.prepareCheckout(request));
     }
 
     @GetMapping("/{id}")

@@ -45,6 +45,9 @@ public class CheckoutSession extends BaseEntity {
     @Column(name = "shipping_fee", nullable = false, precision = 18, scale = 2)
     private BigDecimal shippingFee = BigDecimal.ZERO;
 
+    @Column(name = "install_fee", nullable = false, precision = 18, scale = 2)
+    private BigDecimal installFee = BigDecimal.ZERO;
+
     @Column(name = "total_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal totalAmount;
 

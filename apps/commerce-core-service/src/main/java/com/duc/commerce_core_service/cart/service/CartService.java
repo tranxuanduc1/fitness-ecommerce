@@ -5,12 +5,16 @@ import com.duc.commerce_core_service.cart.dto.request.ApplyCouponRequest;
 import com.duc.commerce_core_service.cart.dto.request.CartSearchRequest;
 import com.duc.commerce_core_service.cart.dto.request.CreateCustomerCartRequest;
 import com.duc.commerce_core_service.cart.dto.request.CreateGuestCartRequest;
+import com.duc.commerce_core_service.cart.dto.request.GetOrCreateCartRequest;
+import com.duc.commerce_core_service.cart.dto.request.MergeGuestCartRequest;
+import com.duc.commerce_core_service.cart.dto.request.UpdateCartItemByIdRequest;
 import com.duc.commerce_core_service.cart.dto.request.UpdateCartItemQuantityRequest;
 import com.duc.commerce_core_service.cart.dto.response.CartItemResponse;
 import com.duc.commerce_core_service.cart.dto.response.CartResponse;
 import com.duc.commerce_core_service.cart.entity.Cart;
 import com.duc.commerce_core_service.cart.entity.CartItem;
 import com.duc.commerce_core_service.cart.enums.CartStatus;
+import com.duc.commerce_core_service.cart.event.CartUpdatedEvent;
 import com.duc.commerce_core_service.cart.mapper.CartMapper;
 import com.duc.commerce_core_service.cart.repository.CartItemRepository;
 import com.duc.commerce_core_service.cart.repository.CartRepository;
@@ -19,13 +23,16 @@ import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.service.CustomerService;
+import com.duc.commerce_core_service.inventory.service.AvailabilityService;
 import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.promotion.dto.CouponEvaluationResult;
 import com.duc.commerce_core_service.product.service.SkuService;
 import com.duc.commerce_core_service.promotion.service.CouponService;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +49,10 @@ public class CartService {
     private final CustomerService customerService;
     private final SkuService skuService;
     private final CouponService couponService;
+    private final AvailabilityService availabilityService;
     private final CartMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CartService(
             CartRepository cartRepository,
@@ -51,8 +60,10 @@ public class CartService {
             CustomerService customerService,
             SkuService skuService,
             CouponService couponService,
+            AvailabilityService availabilityService,
             CartMapper mapper,
-            PaginationHelper paginationHelper
+            PaginationHelper paginationHelper,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.paginationHelper = paginationHelper;
         this.cartRepository = cartRepository;
@@ -60,7 +71,9 @@ public class CartService {
         this.customerService = customerService;
         this.skuService = skuService;
         this.couponService = couponService;
+        this.availabilityService = availabilityService;
         this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -72,6 +85,12 @@ public class CartService {
     @Transactional
     public CartResponse getOrCreateGuestCart(CreateGuestCartRequest request) {
         Cart cart = getOrCreateGuestCart(request.guestToken());
+        return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse getOrCreateCart(GetOrCreateCartRequest request) {
+        Cart cart = resolveOrCreateCart(request.customerId(), request.guestToken(), null);
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
     }
 
@@ -133,14 +152,39 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse addItem(AddCartItemRequest request) {
+        Cart cart = resolveOrCreateCart(request.customerId(), request.guestToken(), request.cartId());
+        Cart updated = addItem(cart.getId(), request.skuId(), request.quantity());
+        return mapper.toResponse(updated, cartItemRepository.findByCartId(updated.getId()));
+    }
+
+    @Transactional
     public CartResponse updateItemQuantity(UUID cartId, UpdateCartItemQuantityRequest request) {
         Cart cart = updateItemQuantity(cartId, request.skuId(), request.quantity());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
     }
 
     @Transactional
+    public CartResponse updateQuantity(UUID itemId, UpdateCartItemByIdRequest request) {
+        Cart cart = updateQuantity(itemId, request.quantity());
+        return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
     public CartResponse removeItemResponse(UUID cartId, UUID skuId) {
         Cart cart = removeItem(cartId, skuId);
+        return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse removeItem(UUID itemId) {
+        Cart cart = removeItemById(itemId);
+        return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse mergeGuestCart(MergeGuestCartRequest request) {
+        Cart cart = mergeGuestCart(request.customerId(), request.guestToken());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
     }
 
@@ -176,6 +220,11 @@ public class CartService {
 
         Cart cart = findActiveCart(cartId);
         Sku sku = skuService.findActiveById(skuId);
+        availabilityService.ensureSellable(sku);
+        int currentQuantity = cartItemRepository.findByCartIdAndSkuId(cartId, skuId)
+                .map(CartItem::getQuantity)
+                .orElse(0);
+        availabilityService.ensureAvailable(skuId, currentQuantity + quantity);
         BigDecimal unitPrice = skuService.getCurrentSellPrice(skuId);
 
         CartItem item = cartItemRepository.findByCartIdAndSkuId(cartId, skuId).orElseGet(CartItem::new);
@@ -187,7 +236,9 @@ public class CartService {
         item.setLineTotal(calculateLineTotal(item));
         cartItemRepository.save(item);
 
-        return recalculateTotals(cartId);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
     }
 
     @Transactional
@@ -197,13 +248,38 @@ public class CartService {
         }
 
         findActiveCart(cartId);
+        availabilityService.ensureSellable(skuId);
+        availabilityService.ensureAvailable(skuId, quantity);
         CartItem item = findItem(cartId, skuId);
         item.setQuantity(quantity);
         item.setUnitPrice(skuService.getCurrentSellPrice(skuId));
         item.setLineTotal(calculateLineTotal(item));
         cartItemRepository.save(item);
 
-        return recalculateTotals(cartId);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
+    }
+
+    @Transactional
+    public Cart updateQuantity(UUID itemId, int quantity) {
+        CartItem item = findItemById(itemId);
+        UUID cartId = item.getCart().getId();
+        if (quantity < 1) {
+            return removeItemById(itemId);
+        }
+
+        findActiveCart(cartId);
+        UUID skuId = item.getSku().getId();
+        availabilityService.ensureSellable(skuId);
+        availabilityService.ensureAvailable(skuId, quantity);
+        item.setQuantity(quantity);
+        item.setUnitPrice(skuService.getCurrentSellPrice(skuId));
+        item.setLineTotal(calculateLineTotal(item));
+        cartItemRepository.save(item);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
     }
 
     @Transactional
@@ -211,26 +287,49 @@ public class CartService {
         findActiveCart(cartId);
         CartItem item = findItem(cartId, skuId);
         cartItemRepository.delete(item);
-        return recalculateTotals(cartId);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
+    }
+
+    @Transactional
+    public Cart removeItemById(UUID itemId) {
+        CartItem item = findItemById(itemId);
+        UUID cartId = item.getCart().getId();
+        findActiveCart(cartId);
+        cartItemRepository.delete(item);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
     }
 
     @Transactional
     public Cart applyCoupon(UUID cartId, String couponCode) {
         Cart cart = findActiveCart(cartId);
         UUID customerId = cart.getCustomer() == null ? null : cart.getCustomer().getId();
-        couponService.validateUsable(couponCode, customerId);
+        List<CartItem> items = cartItemRepository.findByCartId(cartId);
+        CouponEvaluationResult result = couponService.evaluateForCart(couponCode, customerId, items);
         cart.setCouponCode(couponCode);
+        cart.setCartDiscountAmount(result.discountAmount());
+        cart = cartRepository.save(cart);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
+    }
+
+    private Cart clearCoupon(Cart cart) {
+        cart.setCouponCode(null);
+        cart.setCartDiscountAmount(BigDecimal.ZERO);
         return cartRepository.save(cart);
     }
 
     @Transactional
     public Cart clearCoupon(UUID cartId) {
         Cart cart = findActiveCart(cartId);
-        cart.setCouponCode(null);
-        cart.setCartDiscountAmount(BigDecimal.ZERO);
-        cart.setTotalDiscountAmount(cart.getItemDiscountAmount());
-        cart.setTotalAmount(cart.getSubtotalAmount().subtract(cart.getTotalDiscountAmount()).max(BigDecimal.ZERO));
-        return cartRepository.save(cart);
+        clearCoupon(cart);
+        Cart updated = recalculateTotals(cartId);
+        publishCartUpdated(updated.getId());
+        return updated;
     }
 
     @Transactional
@@ -246,6 +345,42 @@ public class CartService {
         Cart cart = findActiveCart(cartId);
         cart.setStatus(CartStatus.CHECKED_OUT);
         return cartRepository.save(cart);
+    }
+
+    @Transactional
+    public Cart mergeGuestCart(UUID customerId, String guestToken) {
+        Cart customerCart = getOrCreateCustomerCart(customerId);
+        Cart guestCart = cartRepository.findByGuestTokenAndStatus(guestToken, CartStatus.ACTIVE).orElse(null);
+        if (guestCart == null || guestCart.getId().equals(customerCart.getId())) {
+            return validateAndRefreshCart(customerCart.getId());
+        }
+
+        List<CartItem> guestItems = cartItemRepository.findByCartId(guestCart.getId());
+        for (CartItem guestItem : guestItems) {
+            addItem(customerCart.getId(), guestItem.getSku().getId(), guestItem.getQuantity());
+        }
+
+        guestCart.setStatus(CartStatus.EXPIRED);
+        guestCart.setExpiresAt(OffsetDateTime.now());
+        cartRepository.save(guestCart);
+        Cart updated = validateAndRefreshCart(customerCart.getId());
+        publishCartUpdated(updated.getId());
+        return updated;
+    }
+
+    @Transactional
+    public Cart validateAndRefreshCart(UUID cartId) {
+        Cart cart = findActiveCart(cartId);
+        List<CartItem> items = cartItemRepository.findByCartId(cartId);
+        for (CartItem item : items) {
+            UUID skuId = item.getSku().getId();
+            availabilityService.ensureSellable(skuId);
+            availabilityService.ensureAvailable(skuId, item.getQuantity());
+            item.setUnitPrice(skuService.getCurrentSellPrice(skuId));
+            item.setLineTotal(calculateLineTotal(item));
+        }
+        cartItemRepository.saveAll(items);
+        return recalculateTotals(cart.getId());
     }
 
     public Cart findById(UUID id) {
@@ -267,14 +402,20 @@ public class CartService {
     private Cart recalculateTotals(UUID cartId) {
         Cart cart = findById(cartId);
         List<CartItem> items = cartItemRepository.findByCartId(cartId);
+        for (CartItem item : items) {
+            item.setUnitPrice(skuService.getCurrentSellPrice(item.getSku().getId()));
+            item.setLineTotal(calculateLineTotal(item));
+        }
+        cartItemRepository.saveAll(items);
 
         BigDecimal subtotal = items.stream()
-                .map(CartItem::getLineTotal)
+                .map(this::calculateGrossLineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal itemDiscount = items.stream()
                 .map(CartItem::getPromotionDiscountAmount)
+                .map(discount -> discount == null ? BigDecimal.ZERO : discount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal cartDiscount = cart.getCartDiscountAmount() == null ? BigDecimal.ZERO : cart.getCartDiscountAmount();
+        BigDecimal cartDiscount = recalculateCouponDiscount(cart, items);
         BigDecimal totalDiscount = itemDiscount.add(cartDiscount);
 
         cart.setSubtotalAmount(subtotal);
@@ -292,15 +433,69 @@ public class CartService {
                 ));
     }
 
+    private CartItem findItemById(UUID itemId) {
+        return cartItemRepository.findById(itemId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CART_ITEM_NOT_FOUND,
+                        "Cart item not found with id: " + itemId
+                ));
+    }
+
+    private Cart resolveOrCreateCart(UUID customerId, String guestToken, UUID cartId) {
+        if (cartId != null) {
+            return findActiveCart(cartId);
+        }
+        if (customerId != null) {
+            return getOrCreateCustomerCart(customerId);
+        }
+        if (guestToken != null && !guestToken.isBlank()) {
+            return getOrCreateGuestCart(guestToken);
+        }
+        throw new BusinessException(ErrorCode.INVALID_CART, "Cart id, customer id, or guest token is required");
+    }
+
     private BigDecimal calculateLineTotal(CartItem item) {
         BigDecimal discount = item.getPromotionDiscountAmount() == null ? BigDecimal.ZERO : item.getPromotionDiscountAmount();
-        return item.getUnitPrice()
-                .multiply(BigDecimal.valueOf(item.getQuantity()))
+        return calculateGrossLineTotal(item)
                 .subtract(discount)
                 .max(BigDecimal.ZERO);
     }
 
+    private BigDecimal calculateGrossLineTotal(CartItem item) {
+        BigDecimal unitPrice = item.getUnitPrice() == null ? BigDecimal.ZERO : item.getUnitPrice();
+        Integer quantity = item.getQuantity() == null ? 0 : item.getQuantity();
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+
+    private BigDecimal recalculateCouponDiscount(Cart cart, List<CartItem> items) {
+        if (cart.getCouponCode() == null || cart.getCouponCode().isBlank()) {
+            cart.setCouponCode(null);
+            cart.setCartDiscountAmount(BigDecimal.ZERO);
+            return BigDecimal.ZERO;
+        }
+
+        UUID customerId = cart.getCustomer() == null ? null : cart.getCustomer().getId();
+        try {
+            BigDecimal discountAmount = couponService.evaluateForCart(cart.getCouponCode(), customerId, items).discountAmount();
+            cart.setCartDiscountAmount(discountAmount);
+            return discountAmount;
+        } catch (BusinessException ex) {
+            if (ex.getErrorCode() != ErrorCode.INVALID_COUPON
+                    && ex.getErrorCode() != ErrorCode.COUPON_NOT_FOUND
+                    && ex.getErrorCode() != ErrorCode.PROMOTION_NOT_FOUND) {
+                throw ex;
+            }
+            cart.setCouponCode(null);
+            cart.setCartDiscountAmount(BigDecimal.ZERO);
+            return BigDecimal.ZERO;
+        }
+    }
+
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void publishCartUpdated(UUID cartId) {
+        eventPublisher.publishEvent(new CartUpdatedEvent(cartId));
     }
 }

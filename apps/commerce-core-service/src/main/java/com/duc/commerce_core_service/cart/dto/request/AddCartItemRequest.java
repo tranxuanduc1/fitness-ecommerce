@@ -6,6 +6,12 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 public record AddCartItemRequest(
+        UUID cartId,
+
+        UUID customerId,
+
+        String guestToken,
+
         @NotNull(message = "SKU id is required")
         UUID skuId,
 

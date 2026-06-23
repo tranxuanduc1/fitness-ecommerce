@@ -3,16 +3,25 @@ package com.duc.commerce_core_service.promotion.service;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.cart.entity.CartItem;
+import com.duc.commerce_core_service.product.entity.ProductCommercial;
+import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.promotion.dto.CouponEvaluationResult;
 import com.duc.commerce_core_service.promotion.dto.request.CouponSearchRequest;
 import com.duc.commerce_core_service.promotion.dto.request.CreateCouponRequest;
 import com.duc.commerce_core_service.promotion.dto.request.UpdateCouponRequest;
 import com.duc.commerce_core_service.promotion.dto.response.CouponResponse;
 import com.duc.commerce_core_service.promotion.entity.Coupon;
 import com.duc.commerce_core_service.promotion.entity.Promotion;
+import com.duc.commerce_core_service.promotion.entity.PromotionTarget;
 import com.duc.commerce_core_service.promotion.enums.CouponStatus;
+import com.duc.commerce_core_service.promotion.enums.DiscountType;
+import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
+import com.duc.commerce_core_service.promotion.enums.PromotionTargetScope;
 import com.duc.commerce_core_service.promotion.mapper.CouponMapper;
 import com.duc.commerce_core_service.promotion.repository.CouponRepository;
 import com.duc.commerce_core_service.promotion.repository.CouponUsageRepository;
+import com.duc.commerce_core_service.promotion.repository.PromotionTargetRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,15 +29,20 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class CouponService {
 
     private final CouponRepository repository;
     private final CouponUsageRepository usageRepository;
+    private final PromotionTargetRepository targetRepository;
     private final PromotionService promotionService;
     private final CouponMapper mapper;
     private final PaginationHelper paginationHelper;
@@ -36,6 +50,7 @@ public class CouponService {
     public CouponService(
             CouponRepository repository,
             CouponUsageRepository usageRepository,
+            PromotionTargetRepository targetRepository,
             PromotionService promotionService,
             CouponMapper mapper,
             PaginationHelper paginationHelper
@@ -43,6 +58,7 @@ public class CouponService {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.usageRepository = usageRepository;
+        this.targetRepository = targetRepository;
         this.promotionService = promotionService;
         this.mapper = mapper;
     }
@@ -138,13 +154,42 @@ public class CouponService {
     @Transactional(readOnly = true)
     public Coupon validateUsable(String couponCode, UUID customerId) {
         Coupon coupon = getByCode(couponCode);
+        validateCoupon(coupon, couponCode, customerId, OffsetDateTime.now());
+        return coupon;
+    }
+
+    @Transactional(readOnly = true)
+    public CouponEvaluationResult evaluateForCart(String couponCode, UUID customerId, List<CartItem> items) {
+        Coupon coupon = getByCode(couponCode);
         OffsetDateTime now = OffsetDateTime.now();
+        validateCoupon(coupon, couponCode, customerId, now);
+
+        Promotion promotion = coupon.getPromotion();
+        validatePromotion(promotion, couponCode, now);
+
+        BigDecimal grossSubtotal = calculateGrossSubtotal(items);
+        BigDecimal minOrderAmount = promotion.getMinOrderAmount();
+        if (minOrderAmount != null && grossSubtotal.compareTo(minOrderAmount) < 0) {
+            throw new BusinessException(ErrorCode.INVALID_COUPON, "Cart subtotal does not meet promotion minimum order amount: " + couponCode);
+        }
+
+        BigDecimal eligibleSubtotal = calculateEligibleSubtotal(promotion, items);
+        if (eligibleSubtotal.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon does not apply to any item in cart: " + couponCode);
+        }
+
+        BigDecimal discountAmount = calculateDiscountAmount(promotion, eligibleSubtotal);
+        return new CouponEvaluationResult(coupon, eligibleSubtotal, discountAmount);
+    }
+
+    private void validateCoupon(Coupon coupon, String couponCode, UUID customerId, OffsetDateTime now) {
+        OffsetDateTime startsAt = coupon.getStartsAt();
 
         if (coupon.getStatus() != CouponStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon is not active: " + couponCode);
         }
 
-        if (coupon.getStartsAt().isAfter(now) || (coupon.getEndsAt() != null && !coupon.getEndsAt().isAfter(now))) {
+        if ((startsAt != null && startsAt.isAfter(now)) || (coupon.getEndsAt() != null && !coupon.getEndsAt().isAfter(now))) {
             throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon is outside its usable date range: " + couponCode);
         }
 
@@ -156,8 +201,90 @@ public class CouponService {
                 && usageRepository.countByCouponIdAndCustomerId(coupon.getId(), customerId) >= coupon.getPerCustomerLimit()) {
             throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon customer limit has been reached: " + couponCode);
         }
+    }
 
-        return coupon;
+    private void validatePromotion(Promotion promotion, String couponCode, OffsetDateTime now) {
+        if (promotion == null || promotion.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon is not linked to an active promotion: " + couponCode);
+        }
+
+        if (promotion.getStatus() != PromotionStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon promotion is not active: " + couponCode);
+        }
+
+        OffsetDateTime startsAt = promotion.getStartsAt();
+        if ((startsAt != null && startsAt.isAfter(now)) || (promotion.getEndsAt() != null && !promotion.getEndsAt().isAfter(now))) {
+            throw new BusinessException(ErrorCode.INVALID_COUPON, "Coupon promotion is outside its usable date range: " + couponCode);
+        }
+    }
+
+    private BigDecimal calculateGrossSubtotal(List<CartItem> items) {
+        return items.stream()
+                .map(this::calculateGrossLineAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private BigDecimal calculateEligibleSubtotal(Promotion promotion, List<CartItem> items) {
+        List<PromotionTarget> targets = targetRepository.findByPromotionId(promotion.getId());
+        if (targets.isEmpty() || targets.stream().anyMatch(target -> target.getTargetScope() == PromotionTargetScope.CART)) {
+            return calculateGrossSubtotal(items);
+        }
+
+        Set<UUID> skuTargets = targetsByScope(targets, PromotionTargetScope.SKU);
+        Set<UUID> productTargets = targetsByScope(targets, PromotionTargetScope.PRODUCT);
+        Set<UUID> categoryTargets = targetsByScope(targets, PromotionTargetScope.CATEGORY);
+
+        return items.stream()
+                .filter(item -> appliesToItem(item, skuTargets, productTargets, categoryTargets))
+                .map(this::calculateGrossLineAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean appliesToItem(CartItem item, Set<UUID> skuTargets, Set<UUID> productTargets, Set<UUID> categoryTargets) {
+        Sku sku = item.getSku();
+        ProductCommercial product = sku == null ? null : sku.getProduct();
+        UUID skuId = sku == null ? null : sku.getId();
+        UUID productId = product == null ? null : product.getId();
+        UUID categoryId = product == null ? null : product.getCategoryId();
+
+        return skuTargets.contains(skuId)
+                || productTargets.contains(productId)
+                || categoryTargets.contains(categoryId);
+    }
+
+    private Set<UUID> targetsByScope(List<PromotionTarget> targets, PromotionTargetScope scope) {
+        return targets.stream()
+                .filter(target -> target.getTargetScope() == scope)
+                .map(PromotionTarget::getTargetId)
+                .filter(targetId -> targetId != null)
+                .collect(Collectors.toSet());
+    }
+
+    private BigDecimal calculateGrossLineAmount(CartItem item) {
+        BigDecimal unitPrice = item.getUnitPrice() == null ? BigDecimal.ZERO : item.getUnitPrice();
+        Integer quantity = item.getQuantity() == null ? 0 : item.getQuantity();
+        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+    }
+
+    private BigDecimal calculateDiscountAmount(Promotion promotion, BigDecimal eligibleSubtotal) {
+        BigDecimal discountAmount;
+        if (promotion.getDiscountType() == DiscountType.PERCENTAGE) {
+            discountAmount = eligibleSubtotal
+                    .multiply(promotion.getDiscountValue())
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        } else {
+            discountAmount = promotion.getDiscountValue();
+        }
+
+        BigDecimal maxDiscountAmount = promotion.getMaxDiscountAmount();
+        if (maxDiscountAmount != null) {
+            discountAmount = discountAmount.min(maxDiscountAmount);
+        }
+
+        return discountAmount
+                .min(eligibleSubtotal)
+                .max(BigDecimal.ZERO)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     @Transactional

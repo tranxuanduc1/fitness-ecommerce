@@ -40,6 +40,22 @@ public class CartController {
         return ApiResponse.success(service.getOrCreateGuestCart(request));
     }
 
+    @PostMapping("/get-or-create")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<CartResponse> getOrCreateCart(@RequestBody GetOrCreateCartRequest request) {
+        return ApiResponse.success(service.getOrCreateCart(request));
+    }
+
+    @PostMapping("/items")
+    public ApiResponse<CartResponse> addItem(@Valid @RequestBody AddCartItemRequest request) {
+        return ApiResponse.success(service.addItem(request));
+    }
+
+    @PostMapping("/merge-guest")
+    public ApiResponse<CartResponse> mergeGuestCart(@Valid @RequestBody MergeGuestCartRequest request) {
+        return ApiResponse.success(service.mergeGuestCart(request));
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<CartResponse> getById(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
@@ -73,9 +89,23 @@ public class CartController {
         return ApiResponse.success(service.updateItemQuantity(id, request));
     }
 
+    @PatchMapping("/{id}/items/{itemId}")
+    public ApiResponse<CartResponse> updateItemQuantityById(
+            @PathVariable UUID id,
+            @PathVariable UUID itemId,
+            @RequestBody UpdateCartItemByIdRequest request
+    ) {
+        return ApiResponse.success(service.updateQuantity(itemId, request));
+    }
+
     @DeleteMapping("/{id}/items/{skuId}")
     public ApiResponse<CartResponse> removeItem(@PathVariable UUID id, @PathVariable UUID skuId) {
         return ApiResponse.success(service.removeItemResponse(id, skuId));
+    }
+
+    @DeleteMapping("/items/{itemId}")
+    public ApiResponse<CartResponse> removeItem(@PathVariable UUID itemId) {
+        return ApiResponse.success(service.removeItem(itemId));
     }
 
     @PatchMapping("/{id}/coupon")
