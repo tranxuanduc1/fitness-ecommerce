@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.product.controller;
+package com.duc.commerce_core_service.product.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -25,12 +25,12 @@ import org.slf4j.LoggerFactory;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/products-commercial")
-public class ProductCommercialController {
-    private static final Logger log = LoggerFactory.getLogger(ProductCommercialController.class);
+@RequestMapping("/api/v1/admin/commerce/products-commercial")
+public class AdminProductCommercialController {
+    private static final Logger log = LoggerFactory.getLogger(AdminProductCommercialController.class);
     private final ProductCommercialService service;
 
-    public ProductCommercialController(ProductCommercialService service) {
+    public AdminProductCommercialController(ProductCommercialService service) {
         this.service = service;
     }
 
@@ -38,11 +38,11 @@ public class ProductCommercialController {
      * Create product commercial master.
      *
      * Example:
-     * POST /api/v1/commerce/products-commercial
+     * POST /api/v1/admin/commerce/products-commercial
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<ProductCommercialResponse> create(
+    public ApiResponse<ProductCommercialResponse> createProductForAdmin(
             @Valid @RequestBody CreateProductCommercialRequest request
     ) {
         log.info("Creating product commercial: {}", request);
@@ -54,13 +54,13 @@ public class ProductCommercialController {
      * Search/list products commercial.
      *
      * Example:
-     * GET /api/v1/commerce/products-commercial?page=1&page_size=20
-     * GET /api/v1/commerce/products-commercial?keyword=KS-GM
-     * GET /api/v1/commerce/products-commercial?brand=Fitness
-     * GET /api/v1/commerce/products-commercial?status=ACTIVE
+     * GET /api/v1/admin/commerce/products-commercial?page=1&page_size=20
+     * GET /api/v1/admin/commerce/products-commercial?keyword=KS-GM
+     * GET /api/v1/admin/commerce/products-commercial?brand=Fitness
+     * GET /api/v1/admin/commerce/products-commercial?status=ACTIVE
      */
     @GetMapping
-    public ApiResponse<PageResponse<ProductListResponse>> search(
+    public ApiResponse<PageResponse<ProductListResponse>> searchProductsForAdmin(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) UUID categoryId,
@@ -92,10 +92,10 @@ public class ProductCommercialController {
      * Get product commercial by id.
      *
      * Example:
-     * GET /api/v1/commerce/products-commercial/018fdc2a-...
+     * GET /api/v1/admin/commerce/products-commercial/018fdc2a-...
      */
     @GetMapping("/{id}")
-    public ApiResponse<ProductDetailResponse> getById(
+    public ApiResponse<ProductDetailResponse> getProductDetailForAdmin(
             @PathVariable UUID id
     ) {
         ProductDetailResponse response = service.getDetailById(id);
@@ -106,10 +106,10 @@ public class ProductCommercialController {
      * Get product commercial by product code.
      *
      * Example:
-     * GET /api/v1/commerce/products-commercial/code/KS-GM-G99
+     * GET /api/v1/admin/commerce/products-commercial/code/KS-GM-G99
      */
     @GetMapping("/code/{productCode}")
-    public ApiResponse<ProductCommercialResponse> getByProductCode(
+    public ApiResponse<ProductCommercialResponse> getProductByCodeForAdmin(
             @PathVariable String productCode
     ) {
         ProductCommercialResponse response = service.getByProductCode(productCode);
@@ -123,10 +123,10 @@ public class ProductCommercialController {
      * Vì productCode là business identifier, sau này còn dùng mapping với SKU/CMS/D365.
      *
      * Example:
-     * PATCH /api/v1/commerce/products-commercial/{id}
+     * PATCH /api/v1/admin/commerce/products-commercial/{id}
      */
     @PatchMapping("/{id}")
-    public ApiResponse<ProductCommercialResponse> update(
+    public ApiResponse<ProductCommercialResponse> updateProductForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateProductCommercialRequest request
     ) {
@@ -138,10 +138,10 @@ public class ProductCommercialController {
      * Activate product commercial.
      *
      * Example:
-     * PATCH /api/v1/commerce/products-commercial/{id}/activate
+     * PATCH /api/v1/admin/commerce/products-commercial/{id}/activate
      */
     @PatchMapping("/{id}/activate")
-    public ApiResponse<ProductCommercialResponse> activate(
+    public ApiResponse<ProductCommercialResponse> activateProductForAdmin(
             @PathVariable UUID id
     ) {
         ProductCommercialResponse response = service.activate(id);
@@ -152,10 +152,10 @@ public class ProductCommercialController {
      * Deactivate product commercial.
      *
      * Example:
-     * PATCH /api/v1/commerce/products-commercial/{id}/deactivate
+     * PATCH /api/v1/admin/commerce/products-commercial/{id}/deactivate
      */
     @PatchMapping("/{id}/deactivate")
-    public ApiResponse<ProductCommercialResponse> deactivate(
+    public ApiResponse<ProductCommercialResponse> deactivateProductForAdmin(
             @PathVariable UUID id
     ) {
         ProductCommercialResponse response = service.deactivate(id);
@@ -166,11 +166,11 @@ public class ProductCommercialController {
      * Soft delete product commercial.
      *
      * Example:
-     * DELETE /api/v1/commerce/products-commercial/{id}
+     * DELETE /api/v1/admin/commerce/products-commercial/{id}
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(
+    public void deleteProductForAdmin(
             @PathVariable UUID id
     ) {
         service.delete(id);

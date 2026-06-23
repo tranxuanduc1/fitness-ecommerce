@@ -1,5 +1,6 @@
 package com.duc.commerce_core_service.product.controller;
 
+import com.duc.commerce_core_service.product.controller.admin.AdminProductCommercialController;
 import com.duc.commerce_core_service.product.dto.request.CreateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
@@ -35,10 +36,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(ProductCommercialController.class)
+@WebMvcTest(AdminProductCommercialController.class)
 class ProductCommercialControllerTest {
 
-    private static final String BASE_URL = "/api/v1/commerce/products-commercial";
+    private static final String BASE_URL = "/api/v1/admin/commerce/products-commercial";
 
     @Autowired
     private MockMvc mockMvc;

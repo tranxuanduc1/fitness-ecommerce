@@ -43,6 +43,11 @@ public class CustomerService {
     }
 
     @Transactional
+    public CustomerResponse createCustomerProfile(CreateCustomerRequest request) {
+        return create(request);
+    }
+
+    @Transactional
     public Customer create(String phone, String email, String fullName) {
         validateUniqueContact(phone, email, null);
 
@@ -62,6 +67,11 @@ public class CustomerService {
     @Transactional(readOnly = true)
     public CustomerResponse getResponseById(UUID id) {
         return mapper.toResponse(getById(id));
+    }
+
+    @Transactional(readOnly = true)
+    public CustomerResponse getCustomerResponseById(UUID id) {
+        return getResponseById(id);
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +114,11 @@ public class CustomerService {
         return search(request.keyword(), request.status(), request.page(), request.pageSize()).map(mapper::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<CustomerResponse> searchCustomerResponsesForAdmin(CustomerSearchRequest request) {
+        return search(request);
+    }
+
     @Transactional
     public Customer update(UUID id, String phone, String email, String fullName) {
         Customer customer = findActiveById(id);
@@ -121,6 +136,11 @@ public class CustomerService {
         validateUniqueContact(request.phone(), request.email(), id);
         mapper.updateEntity(customer, request);
         return mapper.toResponse(repository.save(customer));
+    }
+
+    @Transactional
+    public CustomerResponse updateCustomerProfile(UUID id, UpdateCustomerRequest request) {
+        return update(id, request);
     }
 
     @Transactional

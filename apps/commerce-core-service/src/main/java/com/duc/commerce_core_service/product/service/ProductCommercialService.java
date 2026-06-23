@@ -16,6 +16,7 @@ import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
 import com.duc.commerce_core_service.product.dto.response.SkuWithPriceResponse;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
 import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
 import com.duc.commerce_core_service.product.mapper.SkuMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
@@ -71,9 +72,24 @@ public class ProductCommercialService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ProductListResponse> searchCatalogProducts(ProductCommercialSearchRequest request) {
+        return search(request);
+    }
+
+    @Transactional(readOnly = true)
     public ProductDetailResponse getDetailById(UUID id) {
         ProductCommercial product = findActiveProductById(id);
-        List<Sku> skus = skuRepository.findByProductIdAndDeletedAtIsNull(id);
+        return toDetailResponse(product);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getCatalogProductDetail(UUID id) {
+        ProductCommercial product = findActiveCatalogProductById(id);
+        return toDetailResponse(product);
+    }
+
+    private ProductDetailResponse toDetailResponse(ProductCommercial product) {
+        List<Sku> skus = skuRepository.findByProductIdAndDeletedAtIsNull(product.getId());
 
         List<SkuWithPriceResponse> skuResponses = skus.stream()
                 .map(this::toSkuWithPriceResponse)
@@ -115,6 +131,12 @@ public class ProductCommercialService {
                         "Product not found with code: " + productCode
                 ));
 
+        return mapper.toResponse(product);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductCommercialResponse getCatalogProductByCode(String productCode) {
+        ProductCommercial product = findActiveCatalogProductByCode(productCode);
         return mapper.toResponse(product);
     }
 
@@ -168,6 +190,33 @@ public class ProductCommercialService {
                         ErrorCode.PRODUCT_NOT_FOUND,
                         "Product not found with id: " + id
                 ));
+    }
+
+    private ProductCommercial findActiveCatalogProductById(UUID id) {
+        ProductCommercial product = findActiveProductById(id);
+        if (product.getStatus() != ProductCommercialStatus.ACTIVE) {
+            throw new ResourceNotFoundException(
+                    ErrorCode.PRODUCT_NOT_FOUND,
+                    "Product not found with id: " + id
+            );
+        }
+        return product;
+    }
+
+    private ProductCommercial findActiveCatalogProductByCode(String productCode) {
+        ProductCommercial product = repository
+                .findByProductCodeAndDeletedAtIsNull(productCode)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.PRODUCT_NOT_FOUND,
+                        "Product not found with code: " + productCode
+                ));
+        if (product.getStatus() != ProductCommercialStatus.ACTIVE) {
+            throw new ResourceNotFoundException(
+                    ErrorCode.PRODUCT_NOT_FOUND,
+                    "Product not found with code: " + productCode
+            );
+        }
+        return product;
     }
 
     private PriceSummaryResponse resolveCurrentPrice(UUID productId) {

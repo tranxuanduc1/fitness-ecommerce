@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.customer.controller;
+package com.duc.commerce_core_service.customer.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -20,49 +20,49 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/customers")
-public class CustomerController {
+@RequestMapping("/api/v1/admin/commerce/customers")
+public class AdminCustomerController {
 
     private final CustomerService service;
 
-    public CustomerController(CustomerService service) {
+    public AdminCustomerController(CustomerService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CustomerResponse> create(@Valid @RequestBody CreateCustomerRequest request) {
+    public ApiResponse<CustomerResponse> createCustomerForAdmin(@Valid @RequestBody CreateCustomerRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CustomerResponse> getById(@PathVariable UUID id) {
-        return ApiResponse.success(service.getResponseById(id));
+    public ApiResponse<CustomerResponse> getCustomerForAdmin(@PathVariable UUID id) {
+        return ApiResponse.success(service.getCustomerResponseById(id));
     }
 
     @GetMapping("/phone/{phone}")
-    public ApiResponse<CustomerResponse> getByPhone(@PathVariable String phone) {
+    public ApiResponse<CustomerResponse> getCustomerByPhoneForAdmin(@PathVariable String phone) {
         return ApiResponse.success(service.getResponseByPhone(phone));
     }
 
     @GetMapping("/email/{email}")
-    public ApiResponse<CustomerResponse> getByEmail(@PathVariable String email) {
+    public ApiResponse<CustomerResponse> getCustomerByEmailForAdmin(@PathVariable String email) {
         return ApiResponse.success(service.getResponseByEmail(email));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<CustomerResponse>> search(
+    public ApiResponse<PageResponse<CustomerResponse>> searchCustomersForAdmin(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) CustomerStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
             @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
-        Page<CustomerResponse> result = service.search(new CustomerSearchRequest(keyword, status, page, pageSize));
+        Page<CustomerResponse> result = service.searchCustomerResponsesForAdmin(new CustomerSearchRequest(keyword, status, page, pageSize));
         return ApiResponse.success(PageResponse.from(result));
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<CustomerResponse> update(
+    public ApiResponse<CustomerResponse> updateCustomerForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCustomerRequest request
     ) {
@@ -70,7 +70,7 @@ public class CustomerController {
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<CustomerResponse> updateStatus(
+    public ApiResponse<CustomerResponse> updateCustomerStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCustomerStatusRequest request
     ) {
@@ -79,7 +79,7 @@ public class CustomerController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
+    public void deleteCustomerForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }
 }

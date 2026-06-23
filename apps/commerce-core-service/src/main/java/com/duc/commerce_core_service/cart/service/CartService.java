@@ -83,15 +83,30 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse getOrCreateCustomerCartResponse(CreateCustomerCartRequest request) {
+        return getOrCreateCustomerCart(request);
+    }
+
+    @Transactional
     public CartResponse getOrCreateGuestCart(CreateGuestCartRequest request) {
         Cart cart = getOrCreateGuestCart(request.guestToken());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
     }
 
     @Transactional
+    public CartResponse getOrCreateGuestCartResponse(CreateGuestCartRequest request) {
+        return getOrCreateGuestCart(request);
+    }
+
+    @Transactional
     public CartResponse getOrCreateCart(GetOrCreateCartRequest request) {
         Cart cart = resolveOrCreateCart(request.customerId(), request.guestToken(), null);
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse getOrCreateCartResponse(GetOrCreateCartRequest request) {
+        return getOrCreateCart(request);
     }
 
     @Transactional
@@ -124,6 +139,11 @@ public class CartService {
     }
 
     @Transactional(readOnly = true)
+    public CartResponse getCartResponseById(UUID id) {
+        return getResponseById(id);
+    }
+
+    @Transactional(readOnly = true)
     public List<CartItem> listItems(UUID cartId) {
         findById(cartId);
         return cartItemRepository.findByCartId(cartId);
@@ -132,6 +152,11 @@ public class CartService {
     @Transactional(readOnly = true)
     public List<CartItemResponse> listItemResponses(UUID cartId) {
         return listItems(cartId).stream().map(mapper::toItemResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CartItemResponse> listCartItemResponses(UUID cartId) {
+        return listItemResponses(cartId);
     }
 
     @Transactional(readOnly = true)
@@ -145,10 +170,20 @@ public class CartService {
         return search(request.status(), request.page(), request.pageSize()).map(mapper::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<CartResponse> searchCartResponsesForAdmin(CartSearchRequest request) {
+        return search(request);
+    }
+
     @Transactional
     public CartResponse addItem(UUID cartId, AddCartItemRequest request) {
         Cart cart = addItem(cartId, request.skuId(), request.quantity());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse addItemToCart(UUID cartId, AddCartItemRequest request) {
+        return addItem(cartId, request);
     }
 
     @Transactional
@@ -159,9 +194,19 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse addItemToResolvedCart(AddCartItemRequest request) {
+        return addItem(request);
+    }
+
+    @Transactional
     public CartResponse updateItemQuantity(UUID cartId, UpdateCartItemQuantityRequest request) {
         Cart cart = updateItemQuantity(cartId, request.skuId(), request.quantity());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse updateCartItemQuantity(UUID cartId, UpdateCartItemQuantityRequest request) {
+        return updateItemQuantity(cartId, request);
     }
 
     @Transactional
@@ -171,9 +216,19 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse updateCartItemQuantityById(UUID itemId, UpdateCartItemByIdRequest request) {
+        return updateQuantity(itemId, request);
+    }
+
+    @Transactional
     public CartResponse removeItemResponse(UUID cartId, UUID skuId) {
         Cart cart = removeItem(cartId, skuId);
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse removeCartItemBySku(UUID cartId, UUID skuId) {
+        return removeItemResponse(cartId, skuId);
     }
 
     @Transactional
@@ -183,9 +238,19 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse removeCartItemById(UUID itemId) {
+        return removeItem(itemId);
+    }
+
+    @Transactional
     public CartResponse mergeGuestCart(MergeGuestCartRequest request) {
         Cart cart = mergeGuestCart(request.customerId(), request.guestToken());
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse mergeGuestCartResponse(MergeGuestCartRequest request) {
+        return mergeGuestCart(request);
     }
 
     @Transactional
@@ -195,9 +260,19 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse applyCouponToCart(UUID cartId, ApplyCouponRequest request) {
+        return applyCoupon(cartId, request);
+    }
+
+    @Transactional
     public CartResponse clearCouponResponse(UUID cartId) {
         Cart cart = clearCoupon(cartId);
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse clearCartCoupon(UUID cartId) {
+        return clearCouponResponse(cartId);
     }
 
     @Transactional
@@ -207,9 +282,19 @@ public class CartService {
     }
 
     @Transactional
+    public CartResponse expireCartAndReturnResponse(UUID cartId) {
+        return expireResponse(cartId);
+    }
+
+    @Transactional
     public CartResponse markCheckedOutResponse(UUID cartId) {
         Cart cart = markCheckedOut(cartId);
         return mapper.toResponse(cart, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public CartResponse markCartCheckedOutAndReturnResponse(UUID cartId) {
+        return markCheckedOutResponse(cartId);
     }
 
     @Transactional

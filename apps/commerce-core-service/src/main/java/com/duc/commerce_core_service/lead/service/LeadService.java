@@ -45,6 +45,11 @@ public class LeadService {
     }
 
     @Transactional
+    public LeadResponse createCustomerLead(CreateLeadRequest request) {
+        return create(request);
+    }
+
+    @Transactional
     public Lead create(
             UUID customerId,
             String fullName,
@@ -104,6 +109,11 @@ public class LeadService {
     public Page<LeadResponse> search(LeadSearchRequest request) {
         return search(request.customerId(), request.status(), request.phone(), request.email(), request.productCode(),
                 request.page(), request.pageSize()).map(mapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<LeadResponse> searchLeadResponsesForAdmin(LeadSearchRequest request) {
+        return search(request);
     }
 
     @Transactional

@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.checkout.controller;
+package com.duc.commerce_core_service.checkout.controller.admin;
 
 import com.duc.commerce_core_service.checkout.dto.request.CheckoutSessionSearchRequest;
 import com.duc.commerce_core_service.checkout.dto.request.CreateCheckoutSessionRequest;
@@ -20,71 +20,71 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/checkout-sessions")
-public class CheckoutSessionController {
+@RequestMapping("/api/v1/admin/commerce/checkout-sessions")
+public class AdminCheckoutSessionController {
 
     private final CheckoutSessionService service;
 
-    public CheckoutSessionController(CheckoutSessionService service) {
+    public AdminCheckoutSessionController(CheckoutSessionService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CheckoutSessionResponse> create(@Valid @RequestBody CreateCheckoutSessionRequest request) {
+    public ApiResponse<CheckoutSessionResponse> createCheckoutSessionForAdmin(@Valid @RequestBody CreateCheckoutSessionRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @PostMapping("/prepare")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CheckoutSessionResponse> prepare(@Valid @RequestBody PrepareCheckoutRequest request) {
+    public ApiResponse<CheckoutSessionResponse> prepareCheckoutForAdmin(@Valid @RequestBody PrepareCheckoutRequest request) {
         return ApiResponse.success(service.prepareCheckout(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CheckoutSessionResponse> getById(@PathVariable UUID id) {
-        return ApiResponse.success(service.getResponseById(id));
+    public ApiResponse<CheckoutSessionResponse> getCheckoutSessionForAdmin(@PathVariable UUID id) {
+        return ApiResponse.success(service.getCheckoutSessionResponseById(id));
     }
 
     @GetMapping("/code/{sessionCode}")
-    public ApiResponse<CheckoutSessionResponse> getBySessionCode(@PathVariable String sessionCode) {
-        return ApiResponse.success(service.getResponseBySessionCode(sessionCode));
+    public ApiResponse<CheckoutSessionResponse> getCheckoutSessionByCodeForAdmin(@PathVariable String sessionCode) {
+        return ApiResponse.success(service.getCheckoutSessionResponseByCode(sessionCode));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<CheckoutSessionResponse>> search(
+    public ApiResponse<PageResponse<CheckoutSessionResponse>> searchCheckoutSessionsForAdmin(
             @RequestParam(required = false) UUID cartId,
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) CheckoutSessionStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
             @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
-        Page<CheckoutSessionResponse> result = service.search(new CheckoutSessionSearchRequest(
+        Page<CheckoutSessionResponse> result = service.searchCheckoutSessionsForAdmin(new CheckoutSessionSearchRequest(
                 cartId, customerId, status, page, pageSize
         ));
         return ApiResponse.success(PageResponse.from(result));
     }
 
     @PatchMapping("/{id}/reserve")
-    public ApiResponse<CheckoutSessionResponse> reserve(
+    public ApiResponse<CheckoutSessionResponse> reserveCheckoutSessionForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody ReserveCheckoutSessionRequest request
     ) {
-        return ApiResponse.success(service.reserve(id, request));
+        return ApiResponse.success(service.reserveCheckoutSession(id, request));
     }
 
     @PatchMapping("/{id}/complete")
-    public ApiResponse<CheckoutSessionResponse> complete(@PathVariable UUID id) {
-        return ApiResponse.success(service.completeResponse(id));
+    public ApiResponse<CheckoutSessionResponse> completeCheckoutSessionForAdmin(@PathVariable UUID id) {
+        return ApiResponse.success(service.completeCheckoutSessionAndReturnResponse(id));
     }
 
     @PatchMapping("/{id}/cancel")
-    public ApiResponse<CheckoutSessionResponse> cancel(@PathVariable UUID id) {
-        return ApiResponse.success(service.cancelResponse(id));
+    public ApiResponse<CheckoutSessionResponse> cancelCheckoutSessionForAdmin(@PathVariable UUID id) {
+        return ApiResponse.success(service.cancelCheckoutSessionAndReturnResponse(id));
     }
 
     @PatchMapping("/{id}/expire")
-    public ApiResponse<CheckoutSessionResponse> expire(@PathVariable UUID id) {
-        return ApiResponse.success(service.expireResponse(id));
+    public ApiResponse<CheckoutSessionResponse> expireCheckoutSessionForAdmin(@PathVariable UUID id) {
+        return ApiResponse.success(service.expireCheckoutSessionAndReturnResponse(id));
     }
 }

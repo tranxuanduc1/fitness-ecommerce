@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.inventory.controller;
+package com.duc.commerce_core_service.inventory.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -21,33 +21,33 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/virtual-stock-rules")
-public class VirtualStockRuleController {
+@RequestMapping("/api/v1/admin/commerce/virtual-stock-rules")
+public class AdminVirtualStockRuleController {
 
     private final VirtualStockRuleService service;
 
-    public VirtualStockRuleController(VirtualStockRuleService service) {
+    public AdminVirtualStockRuleController(VirtualStockRuleService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<VirtualStockRuleResponse> create(@Valid @RequestBody CreateVirtualStockRuleRequest request) {
+    public ApiResponse<VirtualStockRuleResponse> createVirtualStockRuleForAdmin(@Valid @RequestBody CreateVirtualStockRuleRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<VirtualStockRuleResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<VirtualStockRuleResponse> getVirtualStockRuleForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/sku/{skuId}")
-    public ApiResponse<List<VirtualStockRuleResponse>> listBySku(@PathVariable UUID skuId) {
+    public ApiResponse<List<VirtualStockRuleResponse>> listVirtualStockRulesBySkuForAdmin(@PathVariable UUID skuId) {
         return ApiResponse.success(service.listResponseBySku(skuId));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<VirtualStockRuleResponse>> search(
+    public ApiResponse<PageResponse<VirtualStockRuleResponse>> searchVirtualStockRulesForAdmin(
             @RequestParam(required = false) UUID skuId,
             @RequestParam(required = false) String ruleName,
             @RequestParam(required = false) VirtualStockRuleStatus status,
@@ -61,7 +61,7 @@ public class VirtualStockRuleController {
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<VirtualStockRuleResponse> update(
+    public ApiResponse<VirtualStockRuleResponse> updateVirtualStockRuleForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateVirtualStockRuleRequest request
     ) {
@@ -69,7 +69,7 @@ public class VirtualStockRuleController {
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<VirtualStockRuleResponse> updateStatus(
+    public ApiResponse<VirtualStockRuleResponse> updateVirtualStockRuleStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateVirtualStockRuleStatusRequest request
     ) {
@@ -78,7 +78,7 @@ public class VirtualStockRuleController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
+    public void deleteVirtualStockRuleForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }
 }

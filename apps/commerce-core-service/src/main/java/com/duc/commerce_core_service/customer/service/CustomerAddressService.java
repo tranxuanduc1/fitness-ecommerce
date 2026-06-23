@@ -49,6 +49,11 @@ public class CustomerAddressService {
     }
 
     @Transactional
+    public CustomerAddressResponse createCustomerAddress(CreateCustomerAddressRequest request) {
+        return create(request);
+    }
+
+    @Transactional
     public CustomerAddress create(
             UUID customerId,
             String receiverName,
@@ -88,8 +93,18 @@ public class CustomerAddressService {
     }
 
     @Transactional(readOnly = true)
+    public CustomerAddressResponse getCustomerAddressResponseById(UUID id) {
+        return getResponseById(id);
+    }
+
+    @Transactional(readOnly = true)
     public List<CustomerAddressResponse> listResponseByCustomer(UUID customerId) {
         return listByCustomer(customerId).stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CustomerAddressResponse> listCustomerAddressResponses(UUID customerId) {
+        return listResponseByCustomer(customerId);
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +126,11 @@ public class CustomerAddressService {
                 .map(mapper::toResponse);
     }
 
+    @Transactional(readOnly = true)
+    public Page<CustomerAddressResponse> searchCustomerAddressResponsesForAdmin(CustomerAddressSearchRequest request) {
+        return search(request);
+    }
+
     @Transactional
     public CustomerAddressResponse update(UUID id, UpdateCustomerAddressRequest request) {
         CustomerAddress address = findActiveById(id);
@@ -120,6 +140,11 @@ public class CustomerAddressService {
             clearDefaultAddress(request.customerId(), id);
         }
         return mapper.toResponse(repository.save(address));
+    }
+
+    @Transactional
+    public CustomerAddressResponse updateCustomerAddress(UUID id, UpdateCustomerAddressRequest request) {
+        return update(id, request);
     }
 
     @Transactional
@@ -134,6 +159,11 @@ public class CustomerAddressService {
     @Transactional
     public CustomerAddressResponse setDefaultResponse(UUID id) {
         return mapper.toResponse(setDefault(id));
+    }
+
+    @Transactional
+    public CustomerAddressResponse setDefaultCustomerAddress(UUID id) {
+        return setDefaultResponse(id);
     }
 
     @Transactional

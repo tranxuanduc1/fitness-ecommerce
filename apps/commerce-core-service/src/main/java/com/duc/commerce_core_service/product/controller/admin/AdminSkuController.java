@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.product.controller;
+package com.duc.commerce_core_service.product.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -21,38 +21,38 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/skus")
-public class SkuController {
+@RequestMapping("/api/v1/admin/commerce/skus")
+public class AdminSkuController {
 
     private final SkuService service;
 
-    public SkuController(SkuService service) {
+    public AdminSkuController(SkuService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<SkuResponse> create(@Valid @RequestBody CreateSkuRequest request) {
+    public ApiResponse<SkuResponse> createSkuForAdmin(@Valid @RequestBody CreateSkuRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<SkuResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<SkuResponse> getSkuForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/code/{skuCode}")
-    public ApiResponse<SkuResponse> getBySkuCode(@PathVariable String skuCode) {
+    public ApiResponse<SkuResponse> getSkuByCodeForAdmin(@PathVariable String skuCode) {
         return ApiResponse.success(service.getResponseBySkuCode(skuCode));
     }
 
     @GetMapping("/product/{productId}")
-    public ApiResponse<List<SkuResponse>> listByProduct(@PathVariable UUID productId) {
+    public ApiResponse<List<SkuResponse>> listSkusByProductForAdmin(@PathVariable UUID productId) {
         return ApiResponse.success(service.listResponseByProduct(productId));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<SkuResponse>> search(
+    public ApiResponse<PageResponse<SkuResponse>> searchSkusForAdmin(
             @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) SkuStatus status,
@@ -64,12 +64,12 @@ public class SkuController {
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<SkuResponse> update(@PathVariable UUID id, @Valid @RequestBody UpdateSkuRequest request) {
+    public ApiResponse<SkuResponse> updateSkuForAdmin(@PathVariable UUID id, @Valid @RequestBody UpdateSkuRequest request) {
         return ApiResponse.success(service.update(id, request));
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<SkuResponse> updateStatus(
+    public ApiResponse<SkuResponse> updateSkuStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateSkuStatusRequest request
     ) {
@@ -78,7 +78,7 @@ public class SkuController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
+    public void deleteSkuForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }
 }

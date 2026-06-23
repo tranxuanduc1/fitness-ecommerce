@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.lead.controller;
+package com.duc.commerce_core_service.lead.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -20,28 +20,28 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/leads")
-public class LeadController {
+@RequestMapping("/api/v1/admin/commerce/leads")
+public class AdminLeadController {
 
     private final LeadService service;
 
-    public LeadController(LeadService service) {
+    public AdminLeadController(LeadService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<LeadResponse> create(@Valid @RequestBody CreateLeadRequest request) {
+    public ApiResponse<LeadResponse> createLeadForAdmin(@Valid @RequestBody CreateLeadRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<LeadResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<LeadResponse> getLeadForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<LeadResponse>> search(
+    public ApiResponse<PageResponse<LeadResponse>> searchLeadsForAdmin(
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) LeadStatus status,
             @RequestParam(required = false) String phone,
@@ -50,19 +50,19 @@ public class LeadController {
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
             @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
-        Page<LeadResponse> result = service.search(new LeadSearchRequest(
+        Page<LeadResponse> result = service.searchLeadResponsesForAdmin(new LeadSearchRequest(
                 customerId, status, phone, email, productCode, page, pageSize
         ));
         return ApiResponse.success(PageResponse.from(result));
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<LeadResponse> update(@PathVariable UUID id, @Valid @RequestBody UpdateLeadRequest request) {
+    public ApiResponse<LeadResponse> updateLeadForAdmin(@PathVariable UUID id, @Valid @RequestBody UpdateLeadRequest request) {
         return ApiResponse.success(service.update(id, request));
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<LeadResponse> updateStatus(
+    public ApiResponse<LeadResponse> updateLeadStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateLeadStatusRequest request
     ) {

@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.inventory.controller;
+package com.duc.commerce_core_service.inventory.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -19,33 +19,33 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/inventory-snapshots")
-public class InventorySnapshotController {
+@RequestMapping("/api/v1/admin/commerce/inventory-snapshots")
+public class AdminInventorySnapshotController {
 
     private final InventorySnapshotService service;
 
-    public InventorySnapshotController(InventorySnapshotService service) {
+    public AdminInventorySnapshotController(InventorySnapshotService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<InventorySnapshotResponse> upsert(@Valid @RequestBody UpsertInventorySnapshotRequest request) {
+    public ApiResponse<InventorySnapshotResponse> upsertInventorySnapshotForAdmin(@Valid @RequestBody UpsertInventorySnapshotRequest request) {
         return ApiResponse.success(service.upsert(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<InventorySnapshotResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<InventorySnapshotResponse> getInventorySnapshotForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/sku/{skuId}")
-    public ApiResponse<List<InventorySnapshotResponse>> listBySku(@PathVariable UUID skuId) {
+    public ApiResponse<List<InventorySnapshotResponse>> listInventorySnapshotsBySkuForAdmin(@PathVariable UUID skuId) {
         return ApiResponse.success(service.listResponseBySku(skuId));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<InventorySnapshotResponse>> search(
+    public ApiResponse<PageResponse<InventorySnapshotResponse>> searchInventorySnapshotsForAdmin(
             @RequestParam(required = false) String warehouseCode,
             @RequestParam(required = false) InventorySource source,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,

@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.promotion.controller;
+package com.duc.commerce_core_service.promotion.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -18,33 +18,33 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/coupon-usages")
-public class CouponUsageController {
+@RequestMapping("/api/v1/admin/commerce/coupon-usages")
+public class AdminCouponUsageController {
 
     private final CouponUsageService service;
 
-    public CouponUsageController(CouponUsageService service) {
+    public AdminCouponUsageController(CouponUsageService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<CouponUsageResponse> recordUsage(@Valid @RequestBody RecordCouponUsageRequest request) {
+    public ApiResponse<CouponUsageResponse> recordCouponUsageForAdmin(@Valid @RequestBody RecordCouponUsageRequest request) {
         return ApiResponse.success(service.recordUsage(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<CouponUsageResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<CouponUsageResponse> getCouponUsageForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/coupon/{couponId}")
-    public ApiResponse<List<CouponUsageResponse>> listByCoupon(@PathVariable UUID couponId) {
+    public ApiResponse<List<CouponUsageResponse>> listCouponUsagesByCouponForAdmin(@PathVariable UUID couponId) {
         return ApiResponse.success(service.listResponseByCoupon(couponId));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<CouponUsageResponse>> search(
+    public ApiResponse<PageResponse<CouponUsageResponse>> searchCouponUsagesForAdmin(
             @RequestParam(required = false) UUID couponId,
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) UUID cartId,

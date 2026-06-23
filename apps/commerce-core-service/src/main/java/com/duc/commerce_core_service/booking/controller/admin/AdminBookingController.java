@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.booking.controller;
+package com.duc.commerce_core_service.booking.controller.admin;
 
 import com.duc.commerce_core_service.booking.dto.request.BookingSearchRequest;
 import com.duc.commerce_core_service.booking.dto.request.CreateBookingRequest;
@@ -20,28 +20,28 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/bookings")
-public class BookingController {
+@RequestMapping("/api/v1/admin/commerce/bookings")
+public class AdminBookingController {
 
     private final BookingService service;
 
-    public BookingController(BookingService service) {
+    public AdminBookingController(BookingService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<BookingResponse> create(@Valid @RequestBody CreateBookingRequest request) {
+    public ApiResponse<BookingResponse> createBookingForAdmin(@Valid @RequestBody CreateBookingRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<BookingResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<BookingResponse> getBookingForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<BookingResponse>> search(
+    public ApiResponse<PageResponse<BookingResponse>> searchBookingsForAdmin(
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) BookingStatus status,
             @RequestParam(required = false) String phone,
@@ -50,14 +50,14 @@ public class BookingController {
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
             @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
-        Page<BookingResponse> result = service.search(new BookingSearchRequest(
+        Page<BookingResponse> result = service.searchBookingResponsesForAdmin(new BookingSearchRequest(
                 customerId, status, phone, email, showroomCode, page, pageSize
         ));
         return ApiResponse.success(PageResponse.from(result));
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<BookingResponse> update(
+    public ApiResponse<BookingResponse> updateBookingForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateBookingRequest request
     ) {
@@ -65,7 +65,7 @@ public class BookingController {
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<BookingResponse> updateStatus(
+    public ApiResponse<BookingResponse> updateBookingStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateBookingStatusRequest request
     ) {

@@ -3,6 +3,7 @@ package com.duc.commerce_core_service.inventory.service;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.inventory.dto.response.AvailabilityResult;
+import com.duc.commerce_core_service.inventory.entity.InventorySnapshot;
 import com.duc.commerce_core_service.inventory.entity.VirtualStockRule;
 import com.duc.commerce_core_service.inventory.enums.AvailabilityStatus;
 import com.duc.commerce_core_service.inventory.enums.VirtualStockRuleStatus;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -47,7 +49,10 @@ public class AvailabilityService {
         ensureSellable(sku);
 
         OffsetDateTime now = OffsetDateTime.now();
-        int d365Stock = inventorySnapshotRepository.sumD365StockBySkuId(skuId);
+        List<InventorySnapshot> snapshots = inventorySnapshotRepository.findBySkuId(skuId);
+        int d365Stock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getD365Stock())).sum();
+        int operationalReservedStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getReservedStock())).sum();
+        int operationalSafetyStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getSafetyStock())).sum();
         List<VirtualStockRule> activeRules = virtualStockRuleRepository.findBySkuIdAndDeletedAtIsNull(skuId)
                 .stream()
                 .filter(rule -> rule.getStatus() == VirtualStockRuleStatus.ACTIVE)
@@ -55,10 +60,13 @@ public class AvailabilityService {
                 .filter(rule -> rule.getEndsAt() == null || rule.getEndsAt().isAfter(now))
                 .toList();
 
-        int safetyStock = activeRules.stream().mapToInt(rule -> defaultZero(rule.getSafetyStock())).sum();
+        int safetyStock = operationalSafetyStock + activeRules.stream()
+                .mapToInt(rule -> defaultZero(rule.getSafetyStock()))
+                .sum();
         int campaignReservedStock = activeRules.stream().mapToInt(rule -> defaultZero(rule.getCampaignReservedStock())).sum();
         int pendingReservedStock = stockReservationRepository.sumActiveQuantityBySkuId(skuId, now);
-        int availableStock = d365Stock - safetyStock - campaignReservedStock - pendingReservedStock;
+        int calculatedAvailableStock = d365Stock - operationalReservedStock - safetyStock - campaignReservedStock - pendingReservedStock;
+        int availableStock = Math.max(0, applyMaxSellableStockCap(calculatedAvailableStock, activeRules));
         AvailabilityStatus status = availableStock > 0 ? AvailabilityStatus.AVAILABLE : AvailabilityStatus.OUT_OF_STOCK;
 
         return new AvailabilityResult(
@@ -108,5 +116,14 @@ public class AvailabilityService {
 
     private int defaultZero(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    private int applyMaxSellableStockCap(int availableStock, List<VirtualStockRule> activeRules) {
+        return activeRules.stream()
+                .map(VirtualStockRule::getMaxSellableStock)
+                .filter(maxSellableStock -> maxSellableStock != null && maxSellableStock >= 0)
+                .min(Comparator.naturalOrder())
+                .map(maxSellableStock -> Math.min(availableStock, maxSellableStock))
+                .orElse(availableStock);
     }
 }

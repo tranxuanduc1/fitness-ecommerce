@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class ProductCommercialApiIT extends PostgresContainerTest {
 
-    private static final String BASE_URL = "/api/v1/commerce/products-commercial";
+    private static final String BASE_URL = "/api/v1/admin/commerce/products-commercial";
 
     @Autowired
     private MockMvc mockMvc;

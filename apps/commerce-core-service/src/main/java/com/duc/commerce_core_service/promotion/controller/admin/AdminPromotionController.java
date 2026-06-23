@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.promotion.controller;
+package com.duc.commerce_core_service.promotion.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -20,33 +20,33 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/promotions")
-public class PromotionController {
+@RequestMapping("/api/v1/admin/commerce/promotions")
+public class AdminPromotionController {
 
     private final PromotionService service;
 
-    public PromotionController(PromotionService service) {
+    public AdminPromotionController(PromotionService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<PromotionResponse> create(@Valid @RequestBody CreatePromotionRequest request) {
+    public ApiResponse<PromotionResponse> createPromotionForAdmin(@Valid @RequestBody CreatePromotionRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<PromotionResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<PromotionResponse> getPromotionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/code/{promotionCode}")
-    public ApiResponse<PromotionResponse> getByCode(@PathVariable String promotionCode) {
+    public ApiResponse<PromotionResponse> getPromotionByCodeForAdmin(@PathVariable String promotionCode) {
         return ApiResponse.success(service.getResponseByCode(promotionCode));
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<PromotionResponse>> search(
+    public ApiResponse<PageResponse<PromotionResponse>> searchPromotionsForAdmin(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) PromotionStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
@@ -57,7 +57,7 @@ public class PromotionController {
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<PromotionResponse> update(
+    public ApiResponse<PromotionResponse> updatePromotionForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePromotionRequest request
     ) {
@@ -65,7 +65,7 @@ public class PromotionController {
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<PromotionResponse> updateStatus(
+    public ApiResponse<PromotionResponse> updatePromotionStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePromotionStatusRequest request
     ) {
@@ -74,7 +74,7 @@ public class PromotionController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable UUID id) {
+    public void deletePromotionForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }
 }

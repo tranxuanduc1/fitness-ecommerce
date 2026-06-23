@@ -139,6 +139,11 @@ public class CheckoutSessionService {
     }
 
     @Transactional(readOnly = true)
+    public CheckoutSessionResponse getCheckoutSessionResponseById(UUID id) {
+        return getResponseById(id);
+    }
+
+    @Transactional(readOnly = true)
     public CheckoutSession getBySessionCode(String sessionCode) {
         return repository.findBySessionCode(sessionCode)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -154,6 +159,11 @@ public class CheckoutSessionService {
     }
 
     @Transactional(readOnly = true)
+    public CheckoutSessionResponse getCheckoutSessionResponseByCode(String sessionCode) {
+        return getResponseBySessionCode(sessionCode);
+    }
+
+    @Transactional(readOnly = true)
     public Page<CheckoutSession> search(UUID cartId, UUID customerId, CheckoutSessionStatus status, Integer page, Integer pageSize) {
         Pageable pageable = pageable(page, pageSize);
 
@@ -166,10 +176,20 @@ public class CheckoutSessionService {
                 .map(session -> mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId())));
     }
 
+    @Transactional(readOnly = true)
+    public Page<CheckoutSessionResponse> searchCheckoutSessionsForAdmin(CheckoutSessionSearchRequest request) {
+        return search(request);
+    }
+
     @Transactional
     public CheckoutSessionResponse reserve(UUID id, ReserveCheckoutSessionRequest request) {
         CheckoutSession session = reserve(id, request.reservedUntil());
         return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
+    }
+
+    @Transactional
+    public CheckoutSessionResponse reserveCheckoutSession(UUID id, ReserveCheckoutSessionRequest request) {
+        return reserve(id, request);
     }
 
     @Transactional
@@ -179,15 +199,30 @@ public class CheckoutSessionService {
     }
 
     @Transactional
+    public CheckoutSessionResponse completeCheckoutSessionAndReturnResponse(UUID id) {
+        return completeResponse(id);
+    }
+
+    @Transactional
     public CheckoutSessionResponse cancelResponse(UUID id) {
         CheckoutSession session = cancel(id);
         return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
     }
 
     @Transactional
+    public CheckoutSessionResponse cancelCheckoutSessionAndReturnResponse(UUID id) {
+        return cancelResponse(id);
+    }
+
+    @Transactional
     public CheckoutSessionResponse expireResponse(UUID id) {
         CheckoutSession session = expire(id);
         return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
+    }
+
+    @Transactional
+    public CheckoutSessionResponse expireCheckoutSessionAndReturnResponse(UUID id) {
+        return expireResponse(id);
     }
 
     @Transactional

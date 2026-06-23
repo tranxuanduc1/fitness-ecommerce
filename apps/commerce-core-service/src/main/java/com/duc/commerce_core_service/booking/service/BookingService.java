@@ -46,6 +46,11 @@ public class BookingService {
     }
 
     @Transactional
+    public BookingResponse createCustomerBooking(CreateBookingRequest request) {
+        return create(request);
+    }
+
+    @Transactional
     public Booking create(
             UUID customerId,
             String fullName,
@@ -93,6 +98,11 @@ public class BookingService {
     public Page<BookingResponse> search(BookingSearchRequest request) {
         return search(request.customerId(), request.status(), request.phone(), request.email(), request.showroomCode(),
                 request.page(), request.pageSize()).map(mapper::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookingResponse> searchBookingResponsesForAdmin(BookingSearchRequest request) {
+        return search(request);
     }
 
     @Transactional

@@ -1,4 +1,4 @@
-package com.duc.commerce_core_service.promotion.controller;
+package com.duc.commerce_core_service.promotion.controller.admin;
 
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
@@ -19,33 +19,33 @@ import java.util.UUID;
 
 @Validated
 @RestController
-@RequestMapping("/api/v1/commerce/promotion-targets")
-public class PromotionTargetController {
+@RequestMapping("/api/v1/admin/commerce/promotion-targets")
+public class AdminPromotionTargetController {
 
     private final PromotionTargetService service;
 
-    public PromotionTargetController(PromotionTargetService service) {
+    public AdminPromotionTargetController(PromotionTargetService service) {
         this.service = service;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<PromotionTargetResponse> create(@Valid @RequestBody CreatePromotionTargetRequest request) {
+    public ApiResponse<PromotionTargetResponse> createPromotionTargetForAdmin(@Valid @RequestBody CreatePromotionTargetRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<PromotionTargetResponse> getById(@PathVariable UUID id) {
+    public ApiResponse<PromotionTargetResponse> getPromotionTargetForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/promotion/{promotionId}")
-    public ApiResponse<List<PromotionTargetResponse>> listByPromotion(@PathVariable UUID promotionId) {
+    public ApiResponse<List<PromotionTargetResponse>> listPromotionTargetsByPromotionForAdmin(@PathVariable UUID promotionId) {
         return ApiResponse.success(service.listResponseByPromotion(promotionId));
     }
 
     @GetMapping("/target")
-    public ApiResponse<List<PromotionTargetResponse>> listByTarget(
+    public ApiResponse<List<PromotionTargetResponse>> listPromotionTargetsByTargetForAdmin(
             @RequestParam PromotionTargetScope targetScope,
             @RequestParam(required = false) UUID targetId
     ) {
@@ -53,7 +53,7 @@ public class PromotionTargetController {
     }
 
     @GetMapping
-    public ApiResponse<PageResponse<PromotionTargetResponse>> search(
+    public ApiResponse<PageResponse<PromotionTargetResponse>> searchPromotionTargetsForAdmin(
             @RequestParam(required = false) UUID promotionId,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
             @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
