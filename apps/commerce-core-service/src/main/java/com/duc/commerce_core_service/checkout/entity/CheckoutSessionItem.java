@@ -32,9 +32,6 @@ public class CheckoutSessionItem extends BaseEntity {
     @Column(name = "unit_price", nullable = false, precision = 18, scale = 2)
     private BigDecimal unitPrice;
 
-    @Column(name = "promotion_discount_amount", nullable = false, precision = 18, scale = 2)
-    private BigDecimal promotionDiscountAmount = BigDecimal.ZERO;
-
     @Column(name = "line_total", nullable = false, precision = 18, scale = 2)
     private BigDecimal lineTotal;
 }

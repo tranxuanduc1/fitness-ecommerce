@@ -41,7 +41,6 @@ public class CartMapper {
                 item.getSku().getId(),
                 item.getQuantity(),
                 item.getUnitPrice(),
-                item.getPromotionDiscountAmount(),
                 item.getLineTotal(),
                 item.getCreatedAt(),
                 item.getUpdatedAt()

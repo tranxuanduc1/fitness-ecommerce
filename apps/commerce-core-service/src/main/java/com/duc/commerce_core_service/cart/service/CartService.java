@@ -232,7 +232,6 @@ public class CartService {
         item.setSku(sku);
         item.setQuantity((item.getQuantity() == null ? 0 : item.getQuantity()) + quantity);
         item.setUnitPrice(unitPrice);
-        item.setPromotionDiscountAmount(BigDecimal.ZERO);
         item.setLineTotal(calculateLineTotal(item));
         cartItemRepository.save(item);
 
@@ -409,12 +408,10 @@ public class CartService {
         cartItemRepository.saveAll(items);
 
         BigDecimal subtotal = items.stream()
-                .map(this::calculateGrossLineTotal)
+                .map(CartItem::getLineTotal)
+                .map(lineTotal -> lineTotal == null ? BigDecimal.ZERO : lineTotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal itemDiscount = items.stream()
-                .map(CartItem::getPromotionDiscountAmount)
-                .map(discount -> discount == null ? BigDecimal.ZERO : discount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itemDiscount = BigDecimal.ZERO;
         BigDecimal cartDiscount = recalculateCouponDiscount(cart, items);
         BigDecimal totalDiscount = itemDiscount.add(cartDiscount);
 
@@ -455,13 +452,6 @@ public class CartService {
     }
 
     private BigDecimal calculateLineTotal(CartItem item) {
-        BigDecimal discount = item.getPromotionDiscountAmount() == null ? BigDecimal.ZERO : item.getPromotionDiscountAmount();
-        return calculateGrossLineTotal(item)
-                .subtract(discount)
-                .max(BigDecimal.ZERO);
-    }
-
-    private BigDecimal calculateGrossLineTotal(CartItem item) {
         BigDecimal unitPrice = item.getUnitPrice() == null ? BigDecimal.ZERO : item.getUnitPrice();
         Integer quantity = item.getQuantity() == null ? 0 : item.getQuantity();
         return unitPrice.multiply(BigDecimal.valueOf(quantity));

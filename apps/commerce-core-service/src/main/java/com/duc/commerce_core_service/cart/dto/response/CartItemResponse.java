@@ -10,7 +10,6 @@ public record CartItemResponse(
         UUID skuId,
         Integer quantity,
         BigDecimal unitPrice,
-        BigDecimal promotionDiscountAmount,
         BigDecimal lineTotal,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt

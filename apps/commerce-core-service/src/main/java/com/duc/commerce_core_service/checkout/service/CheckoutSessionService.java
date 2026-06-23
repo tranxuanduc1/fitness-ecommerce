@@ -248,7 +248,6 @@ public class CheckoutSessionService {
                     sessionItem.setSku(item.getSku());
                     sessionItem.setQuantity(item.getQuantity());
                     sessionItem.setUnitPrice(item.getUnitPrice());
-                    sessionItem.setPromotionDiscountAmount(item.getPromotionDiscountAmount());
                     sessionItem.setLineTotal(item.getLineTotal());
                     return sessionItem;
                 })

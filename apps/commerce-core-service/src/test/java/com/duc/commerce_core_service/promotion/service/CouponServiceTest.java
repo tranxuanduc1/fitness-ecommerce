@@ -187,7 +187,7 @@ class CouponServiceTest {
         item.setSku(sku);
         item.setUnitPrice(unitPrice);
         item.setQuantity(quantity);
-        item.setPromotionDiscountAmount(BigDecimal.ZERO);
+        item.setLineTotal(unitPrice.multiply(BigDecimal.valueOf(quantity)));
         return item;
     }
 }

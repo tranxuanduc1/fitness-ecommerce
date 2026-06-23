@@ -261,9 +261,7 @@ public class CouponService {
     }
 
     private BigDecimal calculateGrossLineAmount(CartItem item) {
-        BigDecimal unitPrice = item.getUnitPrice() == null ? BigDecimal.ZERO : item.getUnitPrice();
-        Integer quantity = item.getQuantity() == null ? 0 : item.getQuantity();
-        return unitPrice.multiply(BigDecimal.valueOf(quantity));
+        return item.getLineTotal() == null ? BigDecimal.ZERO : item.getLineTotal();
     }
 
     private BigDecimal calculateDiscountAmount(Promotion promotion, BigDecimal eligibleSubtotal) {
