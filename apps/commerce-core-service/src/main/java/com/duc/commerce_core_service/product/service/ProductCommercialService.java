@@ -10,32 +10,76 @@ import com.duc.commerce_core_service.product.dto.request.CreateProductCommercial
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.response.ProductCommercialResponse;
+import com.duc.commerce_core_service.product.dto.response.PriceSummaryResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductDetailResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
+import com.duc.commerce_core_service.product.dto.response.SkuWithPriceResponse;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
+import com.duc.commerce_core_service.product.entity.Sku;
 import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
+import com.duc.commerce_core_service.product.mapper.SkuMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
+import com.duc.commerce_core_service.product.repository.SkuRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
 public class ProductCommercialService {
 
     private final ProductCommercialRepository repository;
+    private final SkuRepository skuRepository;
     private final ProductCommercialMapper mapper;
+    private final SkuMapper skuMapper;
     private final PaginationHelper paginationHelper;
+    private final SkuService skuService;
 
     public ProductCommercialService(
-            ProductCommercialRepository repository,
-            ProductCommercialMapper mapper,
-            PaginationHelper paginationHelper
+        ProductCommercialRepository repository,
+        SkuRepository skuRepository,
+        ProductCommercialMapper mapper,
+        SkuMapper skuMapper,
+        PaginationHelper paginationHelper,
+        SkuService skuService
     ) {
         this.repository = repository;
+        this.skuRepository = skuRepository;
         this.mapper = mapper;
+        this.skuMapper = skuMapper;
         this.paginationHelper = paginationHelper;
+        this.skuService = skuService;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductListResponse> search(ProductCommercialSearchRequest request) {
+        Pageable pageable = paginationHelper.pageable(request.page(), request.pageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
+
+        Page<ProductCommercial> page = repository.search(
+                normalize(request.keyword()),
+                normalize(request.brand()),
+                request.categoryId(),
+                request.status(),
+                pageable
+        );
+
+        return page.map(product -> mapper.toListResponse(product, resolveCurrentPrice(product.getId())));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getDetailById(UUID id) {
+        ProductCommercial product = findActiveProductById(id);
+        List<Sku> skus = skuRepository.findByProductIdAndDeletedAtIsNull(id);
+
+        List<SkuWithPriceResponse> skuResponses = skus.stream()
+                .map(this::toSkuWithPriceResponse)
+                .toList();
+
+        return mapper.toDetailResponse(product, resolveCurrentPrice(product.getId()), skuResponses);
     }
 
     @Transactional
@@ -73,22 +117,6 @@ public class ProductCommercialService {
 
         return mapper.toResponse(product);
     }
-
-    @Transactional(readOnly = true)
-    public Page<ProductCommercialResponse> search(ProductCommercialSearchRequest request) {
-        Pageable pageable = paginationHelper.pageable(request.page(), request.pageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
-
-        Page<ProductCommercial> page = repository.search(
-                normalize(request.keyword()),
-                normalize(request.brand()),
-                request.categoryId(),
-                request.status(),
-                pageable
-        );
-
-        return page.map(mapper::toResponse);
-    }
-
 
     @Transactional
     public ProductCommercialResponse update(
@@ -140,5 +168,25 @@ public class ProductCommercialService {
                         ErrorCode.PRODUCT_NOT_FOUND,
                         "Product not found with id: " + id
                 ));
+    }
+
+    private PriceSummaryResponse resolveCurrentPrice(UUID productId) {
+        return skuService.findPricedActiveSellableByProductId(productId)
+                .stream()
+                .min((left, right) -> skuService.getCurrentSellPrice(left).compareTo(skuService.getCurrentSellPrice(right)))
+                .map(this::toPriceSummaryResponse)
+                .orElse(null);
+    }
+
+    private SkuWithPriceResponse toSkuWithPriceResponse(Sku sku) {
+        return skuMapper.toWithPriceResponse(sku, toPriceSummaryResponse(sku));
+    }
+
+    private PriceSummaryResponse toPriceSummaryResponse(Sku sku) {
+        return skuMapper.toPriceSummaryResponse(
+                sku,
+                skuService.getCurrentSalePrice(sku),
+                skuService.getCurrentSellPrice(sku)
+        );
     }
 }

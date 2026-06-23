@@ -4,6 +4,8 @@ import com.duc.commerce_core_service.product.dto.request.CreateProductCommercial
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.response.ProductCommercialResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductDetailResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
 import com.duc.commerce_core_service.product.enums.ProductCommercialSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.service.ProductCommercialService;
@@ -85,7 +87,7 @@ class ProductCommercialControllerTest {
 
     @Test
     void searchBindsQueryParametersAndReturnsPageResponse() throws Exception {
-        ProductCommercialResponse response = response("KS-GM-G99", ProductCommercialStatus.ACTIVE);
+        ProductListResponse response = listResponse("KS-GM-G99", ProductCommercialStatus.ACTIVE);
         when(service.search(any())).thenReturn(new PageImpl<>(
                 List.of(response),
                 PageRequest.of(1, 10),
@@ -131,13 +133,14 @@ class ProductCommercialControllerTest {
 
     @Test
     void getByIdReturnsProduct() throws Exception {
-        ProductCommercialResponse response = response("KS-GM-G99", ProductCommercialStatus.ACTIVE);
-        when(service.getById(response.id())).thenReturn(response);
+        ProductDetailResponse response = detailResponse("KS-GM-G99", ProductCommercialStatus.ACTIVE);
+        when(service.getDetailById(response.id())).thenReturn(response);
 
         mockMvc.perform(get(BASE_URL + "/{id}", response.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(response.id().toString()))
-                .andExpect(jsonPath("$.data.productCode").value("KS-GM-G99"));
+                .andExpect(jsonPath("$.data.productCode").value("KS-GM-G99"))
+                .andExpect(jsonPath("$.data.skus").isArray());
     }
 
     @Test
@@ -201,6 +204,37 @@ class ProductCommercialControllerTest {
                 status,
                 ProductCommercialSource.MANUAL,
                 null,
+                OffsetDateTime.now(),
+                OffsetDateTime.now()
+        );
+    }
+
+    private ProductListResponse listResponse(String productCode, ProductCommercialStatus status) {
+        return new ProductListResponse(
+                UUID.randomUUID(),
+                productCode,
+                "Kingsport",
+                UUID.randomUUID(),
+                status,
+                ProductCommercialSource.MANUAL,
+                null,
+                null,
+                OffsetDateTime.now(),
+                OffsetDateTime.now()
+        );
+    }
+
+    private ProductDetailResponse detailResponse(String productCode, ProductCommercialStatus status) {
+        return new ProductDetailResponse(
+                UUID.randomUUID(),
+                productCode,
+                "Kingsport",
+                UUID.randomUUID(),
+                status,
+                ProductCommercialSource.MANUAL,
+                null,
+                null,
+                List.of(),
                 OffsetDateTime.now(),
                 OffsetDateTime.now()
         );

@@ -26,6 +26,17 @@ public interface SkuRepository extends JpaRepository<Sku, UUID> {
 
     List<Sku> findByProductIdAndDeletedAtIsNull(UUID productId);
 
+    @Query("""
+            SELECT s
+            FROM Sku s
+            WHERE s.product.id = :productId
+              AND s.deletedAt IS NULL
+              AND s.status = com.duc.commerce_core_service.product.enums.SkuStatus.ACTIVE
+              AND s.sellable = true
+              AND s.basePrice IS NOT NULL
+            """)
+    List<Sku> findPricedActiveSellableByProductId(@Param("productId") UUID productId);
+
     Page<Sku> findByProductIdAndDeletedAtIsNull(UUID productId, Pageable pageable);
 
     Page<Sku> findByStatusAndDeletedAtIsNull(SkuStatus status, Pageable pageable);

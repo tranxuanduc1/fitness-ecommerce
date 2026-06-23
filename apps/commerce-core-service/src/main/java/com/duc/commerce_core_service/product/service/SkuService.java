@@ -22,6 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -34,7 +35,12 @@ public class SkuService {
     private final SkuMapper mapper;
     private final PaginationHelper paginationHelper;
 
-    public SkuService(SkuRepository repository, ProductCommercialRepository productRepository, SkuMapper mapper, PaginationHelper paginationHelper) {
+    public SkuService(
+            SkuRepository repository,
+            ProductCommercialRepository productRepository,
+            SkuMapper mapper,
+            PaginationHelper paginationHelper
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.productRepository = productRepository;
@@ -51,39 +57,7 @@ public class SkuService {
                         ErrorCode.PRODUCT_NOT_FOUND,
                         "Product not found with id: " + request.productId()
                 ));
-        return mapper.toResponse(repository.save(mapper.toEntity(request, product)));
-    }
-
-    @Transactional
-    public Sku create(
-            UUID productId,
-            String skuCode,
-            String barcode,
-            String name,
-            String color,
-            String size,
-            Boolean sellable
-    ) {
-        if (repository.existsBySkuCodeAndDeletedAtIsNull(skuCode)) {
-            throw new BusinessException(ErrorCode.SKU_CODE_ALREADY_EXISTS, "SKU code already exists: " + skuCode);
-        }
-
-        ProductCommercial product = productRepository.findByIdAndDeletedAtIsNull(productId)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        ErrorCode.PRODUCT_NOT_FOUND,
-                        "Product not found with id: " + productId
-                ));
-
-        Sku sku = new Sku();
-        sku.setProduct(product);
-        sku.setSkuCode(skuCode);
-        sku.setBarcode(barcode);
-        sku.setName(name);
-        sku.setColor(color);
-        sku.setSize(size);
-        sku.setStatus(SkuStatus.ACTIVE);
-        sku.setSellable(sellable == null || sellable);
-        return repository.save(sku);
+        return toResponse(repository.save(mapper.toEntity(request, product)));
     }
 
     @Transactional(readOnly = true)
@@ -93,12 +67,12 @@ public class SkuService {
 
     @Transactional(readOnly = true)
     public SkuResponse getResponseById(UUID id) {
-        return mapper.toResponse(getById(id));
+        return toResponse(getById(id));
     }
 
     @Transactional(readOnly = true)
     public SkuResponse getResponseBySkuCode(String skuCode) {
-        return mapper.toResponse(getBySkuCode(skuCode));
+        return toResponse(getBySkuCode(skuCode));
     }
 
     @Transactional(readOnly = true)
@@ -117,7 +91,7 @@ public class SkuService {
 
     @Transactional(readOnly = true)
     public List<SkuResponse> listResponseByProduct(UUID productId) {
-        return listByProduct(productId).stream().map(mapper::toResponse).toList();
+        return listByProduct(productId).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +104,7 @@ public class SkuService {
     @Transactional(readOnly = true)
     public Page<SkuResponse> search(SkuSearchRequest request) {
         return search(request.productId(), request.keyword(), request.status(), request.page(), request.pageSize())
-                .map(mapper::toResponse);
+                .map(this::toResponse);
     }
 
     @Transactional
@@ -150,12 +124,12 @@ public class SkuService {
     public SkuResponse update(UUID id, UpdateSkuRequest request) {
         Sku sku = findActiveById(id);
         mapper.updateEntity(sku, request);
-        return mapper.toResponse(repository.save(sku));
+        return toResponse(repository.save(sku));
     }
 
     @Transactional
     public SkuResponse updateStatusResponse(UUID id, SkuStatus status) {
-        return mapper.toResponse(updateStatus(id, status));
+        return toResponse(updateStatus(id, status));
     }
 
     @Transactional
@@ -179,6 +153,49 @@ public class SkuService {
                         ErrorCode.SKU_NOT_FOUND,
                         "SKU not found with id: " + id
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Sku> findPricedActiveSellableByProductId(UUID productId) {
+        return repository.findPricedActiveSellableByProductId(productId);
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal getCurrentSellPrice(UUID skuId) {
+        Sku sku = findActiveById(skuId);
+        BigDecimal currentPrice = getCurrentSellPrice(sku);
+        if (currentPrice == null) {
+            throw new ResourceNotFoundException(
+                    ErrorCode.PRICE_NOT_FOUND,
+                    "Price not found for sku id: " + skuId
+            );
+        }
+        return currentPrice;
+    }
+
+    public BigDecimal getCurrentSellPrice(Sku sku) {
+        if (sku == null || sku.getBasePrice() == null) {
+            return null;
+        }
+
+        BigDecimal currentSalePrice = getCurrentSalePrice(sku);
+        return currentSalePrice == null ? sku.getBasePrice() : currentSalePrice;
+    }
+
+    public BigDecimal getCurrentSalePrice(Sku sku) {
+        if (sku == null || sku.getSalePrice() == null) {
+            return null;
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+        boolean saleStarted = sku.getEffectiveFrom() == null || !sku.getEffectiveFrom().isAfter(now);
+        boolean saleNotEnded = sku.getEffectiveTo() == null || sku.getEffectiveTo().isAfter(now);
+
+        return saleStarted && saleNotEnded ? sku.getSalePrice() : null;
+    }
+
+    private SkuResponse toResponse(Sku sku) {
+        return mapper.toResponse(sku, getCurrentSellPrice(sku));
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

@@ -6,6 +6,8 @@ import com.duc.commerce_core_service.product.dto.request.CreateProductCommercial
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.response.ProductCommercialResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductDetailResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.service.ProductCommercialService;
 import jakarta.validation.Valid;
@@ -58,7 +60,7 @@ public class ProductCommercialController {
      * GET /api/v1/commerce/products-commercial?status=ACTIVE
      */
     @GetMapping
-    public ApiResponse<PageResponse<ProductCommercialResponse>> search(
+    public ApiResponse<PageResponse<ProductListResponse>> search(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) UUID categoryId,
@@ -81,7 +83,7 @@ public class ProductCommercialController {
                 pageSize
         );
 
-        Page<ProductCommercialResponse> result = service.search(request);
+        Page<ProductListResponse> result = service.search(request);
 
         return ApiResponse.success(PageResponse.from(result));
     }
@@ -93,10 +95,10 @@ public class ProductCommercialController {
      * GET /api/v1/commerce/products-commercial/018fdc2a-...
      */
     @GetMapping("/{id}")
-    public ApiResponse<ProductCommercialResponse> getById(
+    public ApiResponse<ProductDetailResponse> getById(
             @PathVariable UUID id
     ) {
-        ProductCommercialResponse response = service.getById(id);
+        ProductDetailResponse response = service.getDetailById(id);
         return ApiResponse.success(response);
     }
 

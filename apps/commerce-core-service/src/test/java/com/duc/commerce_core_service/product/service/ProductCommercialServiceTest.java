@@ -8,12 +8,19 @@ import com.duc.commerce_core_service.common.pagination.PaginationProperties;
 import com.duc.commerce_core_service.product.dto.request.CreateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
+import com.duc.commerce_core_service.product.dto.response.PriceSummaryResponse;
 import com.duc.commerce_core_service.product.dto.response.ProductCommercialResponse;
+import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
+import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.product.enums.CurrencyCode;
+import com.duc.commerce_core_service.product.enums.PriceSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
+import com.duc.commerce_core_service.product.mapper.SkuMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
+import com.duc.commerce_core_service.product.repository.SkuRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -43,7 +51,16 @@ class ProductCommercialServiceTest {
     private ProductCommercialRepository repository;
 
     @Mock
+    private SkuRepository skuRepository;
+
+    @Mock
     private ProductCommercialMapper mapper;
+
+    @Mock
+    private SkuMapper skuMapper;
+
+    @Mock
+    private SkuService skuService;
 
     private ProductCommercialService service;
 
@@ -51,8 +68,11 @@ class ProductCommercialServiceTest {
     void setUp() {
         service = new ProductCommercialService(
                 repository,
+                skuRepository,
                 mapper,
-                new PaginationHelper(new PaginationProperties(20, 100))
+                skuMapper,
+                new PaginationHelper(new PaginationProperties(20, 100)),
+                skuService
         );
     }
 
@@ -143,9 +163,10 @@ class ProductCommercialServiceTest {
         ProductCommercial product = product("KS-GM-G99");
         when(repository.search(any(), any(), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(product)));
-        when(mapper.toResponse(product)).thenReturn(response(product));
+        when(skuService.findPricedActiveSellableByProductId(product.getId())).thenReturn(List.of());
+        when(mapper.toListResponse(product, null)).thenReturn(listResponse(product, null));
 
-        service.search(request);
+        ProductListResponse result = service.search(request).getContent().get(0);
 
         ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
         verify(repository).search(
@@ -159,6 +180,7 @@ class ProductCommercialServiceTest {
         assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(10);
         assertThat(pageableCaptor.getValue().getSort().getOrderFor("createdAt").getDirection().isDescending())
                 .isTrue();
+        assertThat(result.currentPrice()).isNull();
     }
 
     @Test
@@ -176,6 +198,37 @@ class ProductCommercialServiceTest {
         service.search(request);
 
         verify(repository).search(eq(null), eq(null), eq(null), eq(null), any());
+    }
+
+    @Test
+    void searchUsesLowestActiveSellableSkuCurrentPriceAsProductCurrentPrice() {
+        ProductCommercial product = product("KS-GM-G99");
+        Sku highSku = sku(product, "SKU-HIGH", BigDecimal.valueOf(120));
+        Sku lowSku = sku(product, "SKU-LOW", BigDecimal.valueOf(100));
+        PriceSummaryResponse lowPriceSummary = new PriceSummaryResponse(
+                CurrencyCode.VND,
+                lowSku.getBasePrice(),
+                null,
+                BigDecimal.valueOf(90),
+                lowSku.getEffectiveFrom(),
+                lowSku.getEffectiveTo(),
+                PriceSource.MANUAL
+        );
+
+        when(repository.search(any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(product)));
+        when(skuService.findPricedActiveSellableByProductId(product.getId())).thenReturn(List.of(highSku, lowSku));
+        when(skuService.getCurrentSellPrice(highSku)).thenReturn(BigDecimal.valueOf(120));
+        when(skuService.getCurrentSellPrice(lowSku)).thenReturn(BigDecimal.valueOf(90));
+        when(skuService.getCurrentSalePrice(lowSku)).thenReturn(null);
+        when(skuMapper.toPriceSummaryResponse(lowSku, null, BigDecimal.valueOf(90))).thenReturn(lowPriceSummary);
+        when(mapper.toListResponse(product, lowPriceSummary)).thenReturn(listResponse(product, lowPriceSummary));
+
+        ProductListResponse result = service.search(new ProductCommercialSearchRequest(null, null, null, null, 1, 10))
+                .getContent()
+                .get(0);
+
+        assertThat(result.currentPrice()).isEqualTo(lowPriceSummary);
     }
 
     @Test
@@ -240,5 +293,35 @@ class ProductCommercialServiceTest {
                 product.getCreatedAt(),
                 product.getUpdatedAt()
         );
+    }
+
+    private ProductListResponse listResponse(ProductCommercial product, PriceSummaryResponse currentPrice) {
+        return new ProductListResponse(
+                product.getId(),
+                product.getProductCode(),
+                product.getBrand(),
+                product.getCategoryId(),
+                product.getStatus(),
+                product.getSource(),
+                product.getExternalProductId(),
+                currentPrice,
+                product.getCreatedAt(),
+                product.getUpdatedAt()
+        );
+    }
+
+    private Sku sku(ProductCommercial product, String skuCode, BigDecimal basePrice) {
+        Sku sku = new Sku();
+        sku.setId(UUID.randomUUID());
+        sku.setProduct(product);
+        sku.setSkuCode(skuCode);
+        sku.setName(skuCode);
+        sku.setCurrency(CurrencyCode.VND);
+        sku.setBasePrice(basePrice);
+        sku.setPriceSource(PriceSource.MANUAL);
+        sku.setEffectiveFrom(OffsetDateTime.now().minusDays(1));
+        sku.setCreatedAt(OffsetDateTime.now());
+        sku.setUpdatedAt(OffsetDateTime.now());
+        return sku;
     }
 }

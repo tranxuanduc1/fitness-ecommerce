@@ -19,7 +19,6 @@ import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.service.CustomerService;
-import com.duc.commerce_core_service.pricing.service.PriceService;
 import com.duc.commerce_core_service.product.entity.Sku;
 import com.duc.commerce_core_service.product.service.SkuService;
 import com.duc.commerce_core_service.promotion.service.CouponService;
@@ -42,7 +41,6 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final CustomerService customerService;
     private final SkuService skuService;
-    private final PriceService priceService;
     private final CouponService couponService;
     private final CartMapper mapper;
     private final PaginationHelper paginationHelper;
@@ -52,7 +50,6 @@ public class CartService {
             CartItemRepository cartItemRepository,
             CustomerService customerService,
             SkuService skuService,
-            PriceService priceService,
             CouponService couponService,
             CartMapper mapper,
             PaginationHelper paginationHelper
@@ -62,7 +59,6 @@ public class CartService {
         this.cartItemRepository = cartItemRepository;
         this.customerService = customerService;
         this.skuService = skuService;
-        this.priceService = priceService;
         this.couponService = couponService;
         this.mapper = mapper;
     }
@@ -180,7 +176,7 @@ public class CartService {
 
         Cart cart = findActiveCart(cartId);
         Sku sku = skuService.findActiveById(skuId);
-        BigDecimal unitPrice = priceService.getCurrentSellPrice(skuId);
+        BigDecimal unitPrice = skuService.getCurrentSellPrice(skuId);
 
         CartItem item = cartItemRepository.findByCartIdAndSkuId(cartId, skuId).orElseGet(CartItem::new);
         item.setCart(cart);
@@ -203,7 +199,7 @@ public class CartService {
         findActiveCart(cartId);
         CartItem item = findItem(cartId, skuId);
         item.setQuantity(quantity);
-        item.setUnitPrice(priceService.getCurrentSellPrice(skuId));
+        item.setUnitPrice(skuService.getCurrentSellPrice(skuId));
         item.setLineTotal(calculateLineTotal(item));
         cartItemRepository.save(item);
 
