@@ -10,7 +10,6 @@ import com.duc.commerce_core_service.product.dto.response.SkuResponse;
 import com.duc.commerce_core_service.product.enums.SkuStatus;
 import com.duc.commerce_core_service.product.service.SkuService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -58,7 +57,7 @@ public class SkuController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) SkuStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<SkuResponse> result = service.search(new SkuSearchRequest(productId, keyword, status, page, pageSize));
         return ApiResponse.success(PageResponse.from(result));

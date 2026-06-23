@@ -8,7 +8,6 @@ import com.duc.commerce_core_service.inventory.dto.response.InventorySnapshotRes
 import com.duc.commerce_core_service.inventory.enums.InventorySource;
 import com.duc.commerce_core_service.inventory.service.InventorySnapshotService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -50,7 +49,7 @@ public class InventorySnapshotController {
             @RequestParam(required = false) String warehouseCode,
             @RequestParam(required = false) InventorySource source,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<InventorySnapshotResponse> result = service.search(new InventorySnapshotSearchRequest(
                 warehouseCode, source, page, pageSize

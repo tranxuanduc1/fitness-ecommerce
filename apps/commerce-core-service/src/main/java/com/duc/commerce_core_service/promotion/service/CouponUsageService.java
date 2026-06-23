@@ -9,8 +9,8 @@ import com.duc.commerce_core_service.promotion.entity.Coupon;
 import com.duc.commerce_core_service.promotion.entity.CouponUsage;
 import com.duc.commerce_core_service.promotion.mapper.CouponUsageMapper;
 import com.duc.commerce_core_service.promotion.repository.CouponUsageRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -27,8 +27,10 @@ public class CouponUsageService {
     private final CouponUsageRepository repository;
     private final CouponService couponService;
     private final CouponUsageMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public CouponUsageService(CouponUsageRepository repository, CouponService couponService, CouponUsageMapper mapper) {
+    public CouponUsageService(CouponUsageRepository repository, CouponService couponService, CouponUsageMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.couponService = couponService;
         this.mapper = mapper;
@@ -101,8 +103,6 @@ public class CouponUsageService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 }

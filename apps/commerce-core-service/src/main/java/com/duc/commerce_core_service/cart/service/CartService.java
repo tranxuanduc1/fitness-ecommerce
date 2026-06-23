@@ -23,8 +23,8 @@ import com.duc.commerce_core_service.pricing.service.PriceService;
 import com.duc.commerce_core_service.product.entity.Sku;
 import com.duc.commerce_core_service.product.service.SkuService;
 import com.duc.commerce_core_service.promotion.service.CouponService;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -45,6 +45,7 @@ public class CartService {
     private final PriceService priceService;
     private final CouponService couponService;
     private final CartMapper mapper;
+    private final PaginationHelper paginationHelper;
 
     public CartService(
             CartRepository cartRepository,
@@ -53,8 +54,10 @@ public class CartService {
             SkuService skuService,
             PriceService priceService,
             CouponService couponService,
-            CartMapper mapper
+            CartMapper mapper,
+            PaginationHelper paginationHelper
     ) {
+        this.paginationHelper = paginationHelper;
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.customerService = customerService;
@@ -302,8 +305,6 @@ public class CartService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 }

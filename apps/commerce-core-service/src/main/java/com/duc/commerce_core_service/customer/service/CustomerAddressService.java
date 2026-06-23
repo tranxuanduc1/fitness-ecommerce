@@ -12,8 +12,8 @@ import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.entity.CustomerAddress;
 import com.duc.commerce_core_service.customer.mapper.CustomerAddressMapper;
 import com.duc.commerce_core_service.customer.repository.CustomerAddressRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -29,8 +29,10 @@ public class CustomerAddressService {
     private final CustomerAddressRepository repository;
     private final CustomerService customerService;
     private final CustomerAddressMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public CustomerAddressService(CustomerAddressRepository repository, CustomerService customerService, CustomerAddressMapper mapper) {
+    public CustomerAddressService(CustomerAddressRepository repository, CustomerService customerService, CustomerAddressMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.customerService = customerService;
         this.mapper = mapper;
@@ -159,9 +161,7 @@ public class CustomerAddressService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

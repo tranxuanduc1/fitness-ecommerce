@@ -7,7 +7,6 @@ import com.duc.commerce_core_service.promotion.dto.request.RecordCouponUsageRequ
 import com.duc.commerce_core_service.promotion.dto.response.CouponUsageResponse;
 import com.duc.commerce_core_service.promotion.service.CouponUsageService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -51,7 +50,7 @@ public class CouponUsageController {
             @RequestParam(required = false) UUID cartId,
             @RequestParam(required = false) UUID checkoutSessionId,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<CouponUsageResponse> result = service.search(new CouponUsageSearchRequest(
                 couponId, customerId, cartId, checkoutSessionId, page, pageSize

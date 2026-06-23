@@ -10,7 +10,6 @@ import com.duc.commerce_core_service.lead.dto.response.LeadResponse;
 import com.duc.commerce_core_service.lead.enums.LeadStatus;
 import com.duc.commerce_core_service.lead.service.LeadService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -49,7 +48,7 @@ public class LeadController {
             @RequestParam(required = false) String email,
             @RequestParam(required = false) String productCode,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<LeadResponse> result = service.search(new LeadSearchRequest(
                 customerId, status, phone, email, productCode, page, pageSize

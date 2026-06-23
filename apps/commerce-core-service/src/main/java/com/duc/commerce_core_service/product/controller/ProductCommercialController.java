@@ -9,7 +9,6 @@ import com.duc.commerce_core_service.product.dto.response.ProductCommercialRespo
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.service.ProductCommercialService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -69,9 +68,8 @@ public class ProductCommercialController {
             @Min(value = 1, message = "page must be greater than or equal to 1")
             Integer page,
 
-            @RequestParam(name = "page_size", defaultValue = "20")
+            @RequestParam(name = "page_size", required = false)
             @Min(value = 1, message = "page_size must be greater than or equal to 1")
-            @Max(value = 100, message = "page_size must not exceed 100")
             Integer pageSize
     ) {
         ProductCommercialSearchRequest request = new ProductCommercialSearchRequest(

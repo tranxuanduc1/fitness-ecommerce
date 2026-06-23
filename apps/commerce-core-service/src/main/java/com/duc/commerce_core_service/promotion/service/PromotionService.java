@@ -14,8 +14,8 @@ import com.duc.commerce_core_service.promotion.enums.DiscountType;
 import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
 import com.duc.commerce_core_service.promotion.mapper.PromotionMapper;
 import com.duc.commerce_core_service.promotion.repository.PromotionRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -30,8 +30,10 @@ public class PromotionService {
 
     private final PromotionRepository repository;
     private final PromotionMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public PromotionService(PromotionRepository repository, PromotionMapper mapper) {
+    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -145,9 +147,7 @@ public class PromotionService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

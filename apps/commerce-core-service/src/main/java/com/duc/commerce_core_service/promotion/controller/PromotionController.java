@@ -10,7 +10,6 @@ import com.duc.commerce_core_service.promotion.dto.response.PromotionResponse;
 import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
 import com.duc.commerce_core_service.promotion.service.PromotionService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -51,7 +50,7 @@ public class PromotionController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) PromotionStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<PromotionResponse> result = service.search(new PromotionSearchRequest(keyword, status, page, pageSize));
         return ApiResponse.success(PageResponse.from(result));

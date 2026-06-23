@@ -10,7 +10,6 @@ import com.duc.commerce_core_service.customer.dto.response.CustomerResponse;
 import com.duc.commerce_core_service.customer.enums.CustomerStatus;
 import com.duc.commerce_core_service.customer.service.CustomerService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -56,7 +55,7 @@ public class CustomerController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) CustomerStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<CustomerResponse> result = service.search(new CustomerSearchRequest(keyword, status, page, pageSize));
         return ApiResponse.success(PageResponse.from(result));

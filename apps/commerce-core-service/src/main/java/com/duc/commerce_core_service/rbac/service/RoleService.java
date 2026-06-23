@@ -12,8 +12,8 @@ import com.duc.commerce_core_service.rbac.entity.Permission;
 import com.duc.commerce_core_service.rbac.entity.Role;
 import com.duc.commerce_core_service.rbac.mapper.RoleMapper;
 import com.duc.commerce_core_service.rbac.repository.RoleRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -29,8 +29,10 @@ public class RoleService {
     private final RoleRepository repository;
     private final PermissionService permissionService;
     private final RoleMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public RoleService(RoleRepository repository, PermissionService permissionService, RoleMapper mapper) {
+    public RoleService(RoleRepository repository, PermissionService permissionService, RoleMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.permissionService = permissionService;
         this.mapper = mapper;
@@ -142,9 +144,7 @@ public class RoleService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

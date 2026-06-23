@@ -13,8 +13,8 @@ import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.enums.CustomerStatus;
 import com.duc.commerce_core_service.customer.mapper.CustomerMapper;
 import com.duc.commerce_core_service.customer.repository.CustomerRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -28,8 +28,10 @@ public class CustomerService {
 
     private final CustomerRepository repository;
     private final CustomerMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public CustomerService(CustomerRepository repository, CustomerMapper mapper) {
+    public CustomerService(CustomerRepository repository, CustomerMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -163,9 +165,7 @@ public class CustomerService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

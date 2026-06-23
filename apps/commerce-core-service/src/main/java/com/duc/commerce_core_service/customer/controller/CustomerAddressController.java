@@ -8,7 +8,6 @@ import com.duc.commerce_core_service.customer.dto.request.UpdateCustomerAddressR
 import com.duc.commerce_core_service.customer.dto.response.CustomerAddressResponse;
 import com.duc.commerce_core_service.customer.service.CustomerAddressService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -50,7 +49,7 @@ public class CustomerAddressController {
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) String receiverPhone,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<CustomerAddressResponse> result = service.search(new CustomerAddressSearchRequest(
                 customerId, receiverPhone, page, pageSize

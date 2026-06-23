@@ -5,6 +5,7 @@ import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import com.duc.commerce_core_service.product.dto.request.CreateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
@@ -13,7 +14,6 @@ import com.duc.commerce_core_service.product.entity.ProductCommercial;
 import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -26,13 +26,16 @@ public class ProductCommercialService {
 
     private final ProductCommercialRepository repository;
     private final ProductCommercialMapper mapper;
+    private final PaginationHelper paginationHelper;
 
     public ProductCommercialService(
             ProductCommercialRepository repository,
-            ProductCommercialMapper mapper
+            ProductCommercialMapper mapper,
+            PaginationHelper paginationHelper
     ) {
         this.repository = repository;
         this.mapper = mapper;
+        this.paginationHelper = paginationHelper;
     }
 
     @Transactional
@@ -73,11 +76,7 @@ public class ProductCommercialService {
 
     @Transactional(readOnly = true)
     public Page<ProductCommercialResponse> search(ProductCommercialSearchRequest request) {
-        Pageable pageable = PageRequest.of(
-                request.getPageOrDefault() - 1,
-                request.getPageSizeOrDefault(),
-                Sort.by(Sort.Direction.DESC, "createdAt")
-        );
+        Pageable pageable = paginationHelper.pageable(request.page(), request.pageSize(), Sort.by(Sort.Direction.DESC, "createdAt"));
 
         Page<ProductCommercial> page = repository.search(
                 normalize(request.keyword()),

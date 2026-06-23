@@ -3,6 +3,8 @@ package com.duc.commerce_core_service.product.service;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import com.duc.commerce_core_service.common.pagination.PaginationProperties;
 import com.duc.commerce_core_service.product.dto.request.CreateProductCommercialRequest;
 import com.duc.commerce_core_service.product.dto.request.ProductCommercialSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateProductCommercialRequest;
@@ -12,10 +14,10 @@ import com.duc.commerce_core_service.product.enums.ProductCommercialSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -43,8 +45,16 @@ class ProductCommercialServiceTest {
     @Mock
     private ProductCommercialMapper mapper;
 
-    @InjectMocks
     private ProductCommercialService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ProductCommercialService(
+                repository,
+                mapper,
+                new PaginationHelper(new PaginationProperties(20, 100))
+        );
+    }
 
     @Test
     void createSavesProductWhenProductCodeDoesNotExist() {

@@ -11,8 +11,8 @@ import com.duc.commerce_core_service.rbac.dto.response.PermissionResponse;
 import com.duc.commerce_core_service.rbac.entity.Permission;
 import com.duc.commerce_core_service.rbac.mapper.PermissionMapper;
 import com.duc.commerce_core_service.rbac.repository.PermissionRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -26,8 +26,10 @@ public class PermissionService {
 
     private final PermissionRepository repository;
     private final PermissionMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public PermissionService(PermissionRepository repository, PermissionMapper mapper) {
+    public PermissionService(PermissionRepository repository, PermissionMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
     }
@@ -105,9 +107,7 @@ public class PermissionService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

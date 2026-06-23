@@ -13,8 +13,8 @@ import com.duc.commerce_core_service.rbac.entity.Role;
 import com.duc.commerce_core_service.rbac.enums.AdminUserStatus;
 import com.duc.commerce_core_service.rbac.mapper.AdminUserMapper;
 import com.duc.commerce_core_service.rbac.repository.AdminUserRepository;
+import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -30,8 +30,10 @@ public class AdminUserService {
     private final AdminUserRepository repository;
     private final RoleService roleService;
     private final AdminUserMapper mapper;
+    private final PaginationHelper paginationHelper;
 
-    public AdminUserService(AdminUserRepository repository, RoleService roleService, AdminUserMapper mapper) {
+    public AdminUserService(AdminUserRepository repository, RoleService roleService, AdminUserMapper mapper, PaginationHelper paginationHelper) {
+        this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.roleService = roleService;
         this.mapper = mapper;
@@ -157,9 +159,7 @@ public class AdminUserService {
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {
-        int safePage = page == null || page < 1 ? 0 : page - 1;
-        int safeSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 100);
-        return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
 }

@@ -8,7 +8,6 @@ import com.duc.commerce_core_service.promotion.dto.response.PromotionTargetRespo
 import com.duc.commerce_core_service.promotion.enums.PromotionTargetScope;
 import com.duc.commerce_core_service.promotion.service.PromotionTargetService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -57,7 +56,7 @@ public class PromotionTargetController {
     public ApiResponse<PageResponse<PromotionTargetResponse>> search(
             @RequestParam(required = false) UUID promotionId,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<PromotionTargetResponse> result = service.search(new PromotionTargetSearchRequest(
                 promotionId, page, pageSize

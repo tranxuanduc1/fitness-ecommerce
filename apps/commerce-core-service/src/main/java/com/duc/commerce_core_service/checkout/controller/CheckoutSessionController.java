@@ -9,7 +9,6 @@ import com.duc.commerce_core_service.checkout.service.CheckoutSessionService;
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import com.duc.commerce_core_service.common.api.PageResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -51,7 +50,7 @@ public class CheckoutSessionController {
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) CheckoutSessionStatus status,
             @RequestParam(defaultValue = "1") @Min(1) Integer page,
-            @RequestParam(name = "page_size", defaultValue = "20") @Min(1) @Max(100) Integer pageSize
+            @RequestParam(name = "page_size", required = false) @Min(1) Integer pageSize
     ) {
         Page<CheckoutSessionResponse> result = service.search(new CheckoutSessionSearchRequest(
                 cartId, customerId, status, page, pageSize
