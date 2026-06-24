@@ -5,6 +5,7 @@ import com.duc.commerce_core_service.booking.dto.response.BookingResponse;
 import com.duc.commerce_core_service.booking.service.BookingService;
 import com.duc.commerce_core_service.common.api.ApiResponse;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,7 +27,7 @@ public class CustomerBookingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<BookingResponse> createCustomerBooking(@Valid @RequestBody CreateBookingRequest request) {
-        return ApiResponse.success(service.createCustomerBooking(request));
+    public ApiResponse<BookingResponse> createCustomerBooking(@Valid @RequestBody CreateBookingRequest request, HttpServletRequest servletRequest) {
+        return ApiResponse.success(service.createCustomerBooking(request, servletRequest.getRemoteAddr()));
     }
 }

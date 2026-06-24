@@ -19,6 +19,8 @@ public interface CustomerAddressRepository extends JpaRepository<CustomerAddress
 
     List<CustomerAddress> findByCustomerIdAndDeletedAtIsNull(UUID customerId);
 
+    List<CustomerAddress> findByCustomerIdAndDeletedAtIsNullOrderByCreatedAtAsc(UUID customerId);
+
     Page<CustomerAddress> findByCustomerIdAndDeletedAtIsNull(UUID customerId, Pageable pageable);
 
     Optional<CustomerAddress> findByCustomerIdAndDefaultAddressTrueAndDeletedAtIsNull(UUID customerId);

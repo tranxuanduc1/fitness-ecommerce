@@ -207,11 +207,11 @@ class ProductCommercialServiceTest {
         Sku lowSku = sku(product, "SKU-LOW", BigDecimal.valueOf(100));
         PriceSummaryResponse lowPriceSummary = new PriceSummaryResponse(
                 CurrencyCode.VND,
-                lowSku.getBasePrice(),
+                BigDecimal.valueOf(100),
                 null,
                 BigDecimal.valueOf(90),
-                lowSku.getEffectiveFrom(),
-                lowSku.getEffectiveTo(),
+                null,
+                null,
                 PriceSource.MANUAL
         );
 
@@ -220,8 +220,7 @@ class ProductCommercialServiceTest {
         when(skuService.findPricedActiveSellableByProductId(product.getId())).thenReturn(List.of(highSku, lowSku));
         when(skuService.getCurrentSellPrice(highSku)).thenReturn(BigDecimal.valueOf(120));
         when(skuService.getCurrentSellPrice(lowSku)).thenReturn(BigDecimal.valueOf(90));
-        when(skuService.getCurrentSalePrice(lowSku)).thenReturn(null);
-        when(skuMapper.toPriceSummaryResponse(lowSku, null, BigDecimal.valueOf(90))).thenReturn(lowPriceSummary);
+        when(skuService.getCurrentPriceSummary(lowSku)).thenReturn(lowPriceSummary);
         when(mapper.toListResponse(product, lowPriceSummary)).thenReturn(listResponse(product, lowPriceSummary));
 
         ProductListResponse result = service.search(new ProductCommercialSearchRequest(null, null, null, null, 1, 10))
@@ -316,10 +315,6 @@ class ProductCommercialServiceTest {
         sku.setProduct(product);
         sku.setSkuCode(skuCode);
         sku.setName(skuCode);
-        sku.setCurrency(CurrencyCode.VND);
-        sku.setBasePrice(basePrice);
-        sku.setPriceSource(PriceSource.MANUAL);
-        sku.setEffectiveFrom(OffsetDateTime.now().minusDays(1));
         sku.setCreatedAt(OffsetDateTime.now());
         sku.setUpdatedAt(OffsetDateTime.now());
         return sku;

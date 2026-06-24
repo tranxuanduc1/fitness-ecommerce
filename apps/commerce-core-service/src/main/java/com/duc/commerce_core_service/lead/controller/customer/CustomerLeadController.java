@@ -5,6 +5,7 @@ import com.duc.commerce_core_service.lead.dto.request.CreateLeadRequest;
 import com.duc.commerce_core_service.lead.dto.response.LeadResponse;
 import com.duc.commerce_core_service.lead.service.LeadService;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,7 +27,7 @@ public class CustomerLeadController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<LeadResponse> createCustomerLead(@Valid @RequestBody CreateLeadRequest request) {
-        return ApiResponse.success(service.createCustomerLead(request));
+    public ApiResponse<LeadResponse> createCustomerLead(@Valid @RequestBody CreateLeadRequest request, HttpServletRequest servletRequest) {
+        return ApiResponse.success(service.createCustomerLead(request, servletRequest.getRemoteAddr()));
     }
 }

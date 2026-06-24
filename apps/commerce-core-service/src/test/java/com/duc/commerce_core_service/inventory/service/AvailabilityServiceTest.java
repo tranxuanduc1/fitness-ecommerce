@@ -62,7 +62,7 @@ class AvailabilityServiceTest {
     void getAvailabilityCalculatesAvailabilityFromSnapshotsRulesAndPendingReservations() {
         UUID skuId = UUID.randomUUID();
         when(skuService.findActiveById(skuId)).thenReturn(sku(skuId, true));
-        when(inventorySnapshotRepository.findBySkuId(skuId)).thenReturn(List.of(snapshot(20, 5, 2)));
+        when(inventorySnapshotRepository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId)).thenReturn(List.of(snapshot(20, 5, 2)));
         when(virtualStockRuleRepository.findBySkuIdAndDeletedAtIsNull(skuId)).thenReturn(List.of(rule(2, 3)));
         when(stockReservationRepository.sumActiveQuantityBySkuId(eq(skuId), any(OffsetDateTime.class))).thenReturn(4);
 
@@ -80,7 +80,7 @@ class AvailabilityServiceTest {
     void ensureAvailableThrowsWhenRequestedQuantityExceedsAvailableStock() {
         UUID skuId = UUID.randomUUID();
         when(skuService.findActiveById(skuId)).thenReturn(sku(skuId, true));
-        when(inventorySnapshotRepository.findBySkuId(skuId)).thenReturn(List.of(snapshot(5, 0, 0)));
+        when(inventorySnapshotRepository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId)).thenReturn(List.of(snapshot(5, 0, 0)));
         when(virtualStockRuleRepository.findBySkuIdAndDeletedAtIsNull(skuId)).thenReturn(List.of(rule(1, 1)));
         when(stockReservationRepository.sumActiveQuantityBySkuId(eq(skuId), any(OffsetDateTime.class))).thenReturn(1);
 
@@ -93,7 +93,7 @@ class AvailabilityServiceTest {
     void getAvailabilityAppliesLowestActiveMaxSellableStockCap() {
         UUID skuId = UUID.randomUUID();
         when(skuService.findActiveById(skuId)).thenReturn(sku(skuId, true));
-        when(inventorySnapshotRepository.findBySkuId(skuId)).thenReturn(List.of(snapshot(20, 1, 1)));
+        when(inventorySnapshotRepository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId)).thenReturn(List.of(snapshot(20, 1, 1)));
         when(virtualStockRuleRepository.findBySkuIdAndDeletedAtIsNull(skuId))
                 .thenReturn(List.of(rule(1, 2, 7), rule(0, 0, 9)));
         when(stockReservationRepository.sumActiveQuantityBySkuId(eq(skuId), any(OffsetDateTime.class))).thenReturn(0);

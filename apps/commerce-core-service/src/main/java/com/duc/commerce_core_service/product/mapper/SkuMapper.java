@@ -5,10 +5,9 @@ import com.duc.commerce_core_service.product.dto.request.UpdateSkuRequest;
 import com.duc.commerce_core_service.product.dto.response.PriceSummaryResponse;
 import com.duc.commerce_core_service.product.dto.response.SkuResponse;
 import com.duc.commerce_core_service.product.dto.response.SkuWithPriceResponse;
+import com.duc.commerce_core_service.product.entity.Price;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
 import com.duc.commerce_core_service.product.entity.Sku;
-import com.duc.commerce_core_service.product.enums.CurrencyCode;
-import com.duc.commerce_core_service.product.enums.PriceSource;
 import com.duc.commerce_core_service.product.enums.SkuStatus;
 import org.springframework.stereotype.Component;
 
@@ -24,15 +23,6 @@ public class SkuMapper {
         sku.setStatus(SkuStatus.ACTIVE);
         sku.setSellable(request.sellable() == null || request.sellable());
         apply(sku, request.barcode(), request.name(), request.color(), request.size());
-        applyPrice(
-                sku,
-                request.currency(),
-                request.basePrice(),
-                request.salePrice(),
-                request.effectiveFrom(),
-                request.effectiveTo(),
-                request.source()
-        );
         return sku;
     }
 
@@ -41,18 +31,9 @@ public class SkuMapper {
         if (request.sellable() != null) {
             sku.setSellable(request.sellable());
         }
-        applyPrice(
-                sku,
-                request.currency(),
-                request.basePrice(),
-                request.salePrice(),
-                request.effectiveFrom(),
-                request.effectiveTo(),
-                request.source()
-        );
     }
 
-    public SkuResponse toResponse(Sku sku, BigDecimal currentPrice) {
+    public SkuResponse toResponse(Sku sku, PriceSummaryResponse price) {
         return new SkuResponse(
                 sku.getId(),
                 sku.getProduct().getId(),
@@ -63,13 +44,13 @@ public class SkuMapper {
                 sku.getSize(),
                 sku.getStatus(),
                 sku.getSellable(),
-                sku.getCurrency(),
-                sku.getBasePrice(),
-                sku.getSalePrice(),
-                currentPrice,
-                sku.getEffectiveFrom(),
-                sku.getEffectiveTo(),
-                sku.getPriceSource(),
+                price == null ? null : price.currency(),
+                price == null ? null : price.basePrice(),
+                price == null ? null : price.salePrice(),
+                price == null ? null : price.currentPrice(),
+                price == null ? null : price.effectiveFrom(),
+                price == null ? null : price.effectiveTo(),
+                price == null ? null : price.source(),
                 sku.getCreatedAt(),
                 sku.getUpdatedAt()
         );
@@ -97,22 +78,22 @@ public class SkuMapper {
     }
 
     public PriceSummaryResponse toPriceSummaryResponse(
-            Sku sku,
+            Price price,
             BigDecimal currentSalePrice,
             BigDecimal currentPrice
     ) {
-        if (sku == null || sku.getBasePrice() == null) {
+        if (price == null || price.getBasePrice() == null) {
             return null;
         }
 
         return new PriceSummaryResponse(
-                sku.getCurrency(),
-                sku.getBasePrice(),
+                price.getCurrency(),
+                price.getBasePrice(),
                 currentSalePrice,
                 currentPrice,
-                sku.getEffectiveFrom(),
-                sku.getEffectiveTo(),
-                sku.getPriceSource()
+                price.getEffectiveFrom(),
+                price.getEffectiveTo(),
+                price.getSource()
         );
     }
 
@@ -121,32 +102,5 @@ public class SkuMapper {
         sku.setName(name);
         sku.setColor(color);
         sku.setSize(size);
-    }
-
-    private void applyPrice(
-            Sku sku,
-            CurrencyCode currency,
-            java.math.BigDecimal basePrice,
-            java.math.BigDecimal salePrice,
-            java.time.OffsetDateTime effectiveFrom,
-            java.time.OffsetDateTime effectiveTo,
-            PriceSource source
-    ) {
-        if (currency != null) {
-            sku.setCurrency(currency);
-        } else if (sku.getCurrency() == null) {
-            sku.setCurrency(CurrencyCode.VND);
-        }
-        if (basePrice != null) {
-            sku.setBasePrice(basePrice);
-        }
-        sku.setSalePrice(salePrice);
-        sku.setEffectiveFrom(effectiveFrom);
-        sku.setEffectiveTo(effectiveTo);
-        if (source != null) {
-            sku.setPriceSource(source);
-        } else if (sku.getPriceSource() == null) {
-            sku.setPriceSource(PriceSource.MANUAL);
-        }
     }
 }

@@ -22,6 +22,8 @@ public interface LeadRepository extends JpaRepository<Lead, UUID> {
 
     Page<Lead> findByProductCode(String productCode, Pageable pageable);
 
+    long countByPhoneAndCreatedAtAfter(String phone, java.time.OffsetDateTime createdAt);
+
     @Query("""
             SELECT l
             FROM Lead l

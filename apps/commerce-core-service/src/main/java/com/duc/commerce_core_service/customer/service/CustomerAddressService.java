@@ -2,6 +2,9 @@ package com.duc.commerce_core_service.customer.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.common.contact.ContactNormalizationService;
+import com.duc.commerce_core_service.common.contact.PhoneValidationService;
+import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.dto.request.CreateCustomerAddressRequest;
@@ -30,19 +33,35 @@ public class CustomerAddressService {
     private final CustomerService customerService;
     private final CustomerAddressMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final ContactNormalizationService contactNormalizationService;
+    private final PhoneValidationService phoneValidationService;
 
-    public CustomerAddressService(CustomerAddressRepository repository, CustomerService customerService, CustomerAddressMapper mapper, PaginationHelper paginationHelper) {
+    public CustomerAddressService(
+            CustomerAddressRepository repository,
+            CustomerService customerService,
+            CustomerAddressMapper mapper,
+            PaginationHelper paginationHelper,
+            ContactNormalizationService contactNormalizationService,
+            PhoneValidationService phoneValidationService
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.customerService = customerService;
         this.mapper = mapper;
+        this.contactNormalizationService = contactNormalizationService;
+        this.phoneValidationService = phoneValidationService;
     }
 
     @Transactional
     public CustomerAddressResponse create(CreateCustomerAddressRequest request) {
         Customer customer = customerService.findActiveById(request.customerId());
         CustomerAddress address = mapper.toEntity(request, customer);
-        if (address.getDefaultAddress()) {
+        normalizeAddress(address);
+        boolean isFirstAddress = repository.findByCustomerIdAndDeletedAtIsNull(request.customerId()).isEmpty();
+        if (isFirstAddress) {
+            address.setDefaultAddress(true);
+        }
+        if (Boolean.TRUE.equals(address.getDefaultAddress())) {
             clearDefaultAddress(request.customerId(), null);
         }
         return mapper.toResponse(repository.save(address));
@@ -73,9 +92,15 @@ public class CustomerAddressService {
         address.setDistrict(district);
         address.setWard(ward);
         address.setAddressLine(addressLine);
+        address.setReceiverPhone(contactNormalizationService.normalizePhone(receiverPhone));
         address.setDefaultAddress(defaultAddress);
 
-        if (defaultAddress) {
+        boolean isFirstAddress = repository.findByCustomerIdAndDeletedAtIsNull(customerId).isEmpty();
+        if (isFirstAddress) {
+            address.setDefaultAddress(true);
+        }
+
+        if (Boolean.TRUE.equals(address.getDefaultAddress())) {
             clearDefaultAddress(customerId, null);
         }
 
@@ -136,7 +161,8 @@ public class CustomerAddressService {
         CustomerAddress address = findActiveById(id);
         Customer customer = customerService.findActiveById(request.customerId());
         mapper.updateEntity(address, request, customer);
-        if (address.getDefaultAddress()) {
+        normalizeAddress(address);
+        if (Boolean.TRUE.equals(address.getDefaultAddress())) {
             clearDefaultAddress(request.customerId(), id);
         }
         return mapper.toResponse(repository.save(address));
@@ -169,8 +195,24 @@ public class CustomerAddressService {
     @Transactional
     public void delete(UUID id) {
         CustomerAddress address = findActiveById(id);
+        UUID customerId = address.getCustomer().getId();
+        boolean wasDefault = Boolean.TRUE.equals(address.getDefaultAddress());
         address.setDeletedAt(OffsetDateTime.now());
+        address.setDefaultAddress(false);
         repository.save(address);
+        if (wasDefault) {
+            promoteFallbackDefault(customerId);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void validateForCheckout(UUID addressId, UUID customerId) {
+        CustomerAddress address = findActiveById(addressId);
+        if (customerId != null && !address.getCustomer().getId().equals(customerId)) {
+            throw new BusinessException(ErrorCode.CUSTOMER_ADDRESS_NOT_FOUND, "Address does not belong to customer: " + customerId);
+        }
+
+        validateAddress(address);
     }
 
     CustomerAddress findActiveById(UUID id) {
@@ -188,6 +230,45 @@ public class CustomerAddressService {
                     address.setDefaultAddress(false);
                     repository.save(address);
                 });
+    }
+
+    private void promoteFallbackDefault(UUID customerId) {
+        repository.findByCustomerIdAndDeletedAtIsNullOrderByCreatedAtAsc(customerId)
+                .stream()
+                .findFirst()
+                .ifPresent(address -> {
+                    address.setDefaultAddress(true);
+                    repository.save(address);
+                });
+    }
+
+    private void normalizeAddress(CustomerAddress address) {
+        address.setReceiverPhone(contactNormalizationService.normalizePhone(address.getReceiverPhone()));
+        address.setReceiverName(blankToNull(address.getReceiverName()));
+        address.setProvince(blankToNull(address.getProvince()));
+        address.setDistrict(blankToNull(address.getDistrict()));
+        address.setWard(blankToNull(address.getWard()));
+        address.setAddressLine(blankToNull(address.getAddressLine()));
+    }
+
+    private void validateAddress(CustomerAddress address) {
+        if (address.getReceiverName() == null || address.getAddressLine() == null
+                || address.getProvince() == null || address.getDistrict() == null || address.getWard() == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Address is incomplete for checkout");
+        }
+
+        if (!phoneValidationService.isValid(address.getReceiverPhone())) {
+            throw new BusinessException(ErrorCode.INVALID_CONTACT, "Receiver phone is invalid");
+        }
+    }
+
+    private String blankToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

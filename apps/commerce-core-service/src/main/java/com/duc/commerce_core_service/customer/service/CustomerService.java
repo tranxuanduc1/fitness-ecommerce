@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.customer.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.common.contact.ContactNormalizationService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -32,23 +33,28 @@ public class CustomerService {
     private final CustomerMapper mapper;
     private final PaginationHelper paginationHelper;
     private final PasswordEncoder passwordEncoder;
+    private final ContactNormalizationService contactNormalizationService;
 
     public CustomerService(
             CustomerRepository repository,
             CustomerMapper mapper,
             PaginationHelper paginationHelper,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            ContactNormalizationService contactNormalizationService
     ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
         this.passwordEncoder = passwordEncoder;
+        this.contactNormalizationService = contactNormalizationService;
     }
 
     @Transactional
     public CustomerResponse create(CreateCustomerRequest request) {
         validateUniqueContact(request.phone(), request.email(), null);
-        return mapper.toResponse(repository.save(mapper.toEntity(request)));
+        Customer customer = mapper.toEntity(request);
+        normalizeContact(customer);
+        return mapper.toResponse(repository.save(customer));
     }
 
     @Transactional
@@ -61,8 +67,8 @@ public class CustomerService {
         validateUniqueContact(phone, email, null);
 
         Customer customer = new Customer();
-        customer.setPhone(phone);
-        customer.setEmail(email);
+        customer.setPhone(normalizePhone(phone));
+        customer.setEmail(normalizeEmail(email));
         customer.setFullName(fullName);
         customer.setStatus(CustomerStatus.ACTIVE);
         return repository.save(customer);
@@ -72,8 +78,8 @@ public class CustomerService {
     public Customer register(String phone, String email, String fullName, String password) {
         validateUniqueContact(phone, email, null);
         Customer customer = new Customer();
-        customer.setPhone(phone);
-        customer.setEmail(email);
+        customer.setPhone(normalizePhone(phone));
+        customer.setEmail(normalizeEmail(email));
         customer.setFullName(fullName);
         customer.setPasswordHash(passwordEncoder.encode(password));
         customer.setStatus(CustomerStatus.ACTIVE);
@@ -107,7 +113,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public Customer getByPhone(String phone) {
-        return repository.findByPhoneAndDeletedAtIsNull(phone)
+        return repository.findByPhoneAndDeletedAtIsNull(normalizePhone(phone))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorCode.CUSTOMER_NOT_FOUND,
                         "Customer not found with phone: " + phone
@@ -116,7 +122,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public Customer getByEmail(String email) {
-        return repository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+        return repository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizeEmail(email))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorCode.CUSTOMER_NOT_FOUND,
                         "Customer not found with email: " + email
@@ -125,7 +131,7 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public Customer getActiveByIdentifierForAuth(String identifier) {
-        Customer customer = repository.findByEmailOrPhoneForAuth(identifier)
+        Customer customer = repository.findByEmailOrPhoneForAuth(normalizeIdentifier(identifier))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         ErrorCode.CUSTOMER_NOT_FOUND,
                         "Customer not found: " + identifier
@@ -167,8 +173,8 @@ public class CustomerService {
         Customer customer = findActiveById(id);
         validateUniqueContact(phone, email, id);
 
-        customer.setPhone(phone);
-        customer.setEmail(email);
+        customer.setPhone(normalizePhone(phone));
+        customer.setEmail(normalizeEmail(email));
         customer.setFullName(fullName);
         return repository.save(customer);
     }
@@ -178,6 +184,7 @@ public class CustomerService {
         Customer customer = findActiveById(id);
         validateUniqueContact(request.phone(), request.email(), id);
         mapper.updateEntity(customer, request);
+        normalizeContact(customer);
         return mapper.toResponse(repository.save(customer));
     }
 
@@ -214,17 +221,37 @@ public class CustomerService {
     }
 
     private void validateUniqueContact(String phone, String email, UUID currentId) {
-        if (phone != null && repository.findByPhoneAndDeletedAtIsNull(phone)
+        String normalizedPhone = normalizePhone(phone);
+        String normalizedEmail = normalizeEmail(email);
+
+        if (normalizedPhone != null && repository.findByPhoneAndDeletedAtIsNull(normalizedPhone)
                 .filter(customer -> !customer.getId().equals(currentId))
                 .isPresent()) {
-            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer phone already exists: " + phone);
+            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer phone already exists: " + normalizedPhone);
         }
 
-        if (email != null && repository.findByEmailIgnoreCaseAndDeletedAtIsNull(email)
+        if (normalizedEmail != null && repository.findByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)
                 .filter(customer -> !customer.getId().equals(currentId))
                 .isPresent()) {
-            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer email already exists: " + email);
+            throw new BusinessException(ErrorCode.CUSTOMER_ALREADY_EXISTS, "Customer email already exists: " + normalizedEmail);
         }
+    }
+
+    private void normalizeContact(Customer customer) {
+        customer.setPhone(normalizePhone(customer.getPhone()));
+        customer.setEmail(normalizeEmail(customer.getEmail()));
+    }
+
+    private String normalizePhone(String phone) {
+        return contactNormalizationService.normalizePhone(phone);
+    }
+
+    private String normalizeEmail(String email) {
+        return contactNormalizationService.normalizeEmail(email);
+    }
+
+    private String normalizeIdentifier(String identifier) {
+        return contactNormalizationService.normalizeIdentifier(identifier);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

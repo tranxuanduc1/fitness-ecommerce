@@ -18,6 +18,8 @@ public interface SkuRepository extends JpaRepository<Sku, UUID> {
 
     Optional<Sku> findBySkuCodeAndDeletedAtIsNull(String skuCode);
 
+    Optional<Sku> findBySkuCode(String skuCode);
+
     Optional<Sku> findByBarcodeAndDeletedAtIsNull(String barcode);
 
     boolean existsBySkuCodeAndDeletedAtIsNull(String skuCode);
@@ -33,7 +35,11 @@ public interface SkuRepository extends JpaRepository<Sku, UUID> {
               AND s.deletedAt IS NULL
               AND s.status = com.duc.commerce_core_service.product.enums.SkuStatus.ACTIVE
               AND s.sellable = true
-              AND s.basePrice IS NOT NULL
+              AND EXISTS (
+                    SELECT 1
+                    FROM Price p
+                    WHERE p.sku = s
+              )
             """)
     List<Sku> findPricedActiveSellableByProductId(@Param("productId") UUID productId);
 

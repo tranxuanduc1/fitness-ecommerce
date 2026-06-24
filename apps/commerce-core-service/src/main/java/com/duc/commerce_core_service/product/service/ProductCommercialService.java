@@ -289,10 +289,6 @@ public class ProductCommercialService {
     }
 
     private PriceSummaryResponse toPriceSummaryResponse(Sku sku) {
-        return skuMapper.toPriceSummaryResponse(
-                sku,
-                skuService.getCurrentSalePrice(sku),
-                skuService.getCurrentSellPrice(sku)
-        );
+        return skuService.getCurrentPriceSummary(sku);
     }
 }

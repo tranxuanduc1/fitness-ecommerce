@@ -21,7 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -55,7 +57,7 @@ public class InventorySnapshotService {
             InventorySource source
     ) {
         Sku sku = skuService.findActiveById(skuId);
-        InventorySnapshot snapshot = repository.findBySkuIdAndWarehouseCode(skuId, warehouseCode)
+        InventorySnapshot snapshot = repository.findTopBySkuIdAndWarehouseCodeOrderBySyncedAtDescCreatedAtDesc(skuId, warehouseCode)
                 .orElseGet(InventorySnapshot::new);
 
         snapshot.setSku(sku);
@@ -85,7 +87,7 @@ public class InventorySnapshotService {
 
     @Transactional(readOnly = true)
     public List<InventorySnapshot> listBySku(UUID skuId) {
-        return repository.findBySkuId(skuId);
+        return repository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId);
     }
 
     @Transactional(readOnly = true)
@@ -108,6 +110,47 @@ public class InventorySnapshotService {
 
     public int calculateAvailableStock(int d365Stock, int reservedStock, int safetyStock) {
         return Math.max(0, d365Stock - reservedStock - safetyStock);
+    }
+
+    @Transactional
+    public InventorySnapshot createSnapshot(
+            UUID skuId,
+            String warehouseCode,
+            Integer d365Stock,
+            Integer reservedStock,
+            Integer safetyStock,
+            InventorySource source,
+            OffsetDateTime syncedAt
+    ) {
+        Sku sku = skuService.findActiveById(skuId);
+        InventorySnapshot snapshot = new InventorySnapshot();
+        snapshot.setSku(sku);
+        snapshot.setWarehouseCode(warehouseCode);
+        snapshot.setD365Stock(defaultZero(d365Stock));
+        snapshot.setReservedStock(defaultZero(reservedStock));
+        snapshot.setSafetyStock(defaultZero(safetyStock));
+        snapshot.setAvailableStock(calculateAvailableStock(snapshot.getD365Stock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
+        snapshot.setSource(source == null ? InventorySource.D365 : source);
+        snapshot.setSyncedAt(syncedAt == null ? OffsetDateTime.now() : syncedAt);
+        return repository.save(snapshot);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean existsSnapshot(UUID skuId, String warehouseCode, InventorySource source, OffsetDateTime syncedAt) {
+        return repository.existsBySkuIdAndWarehouseCodeAndSourceAndSyncedAt(skuId, warehouseCode, source, syncedAt);
+    }
+
+    @Transactional(readOnly = true)
+    public List<InventorySnapshot> listLatestSnapshotsBySku(UUID skuId) {
+        Map<String, InventorySnapshot> latestByWarehouse = new LinkedHashMap<>();
+        for (InventorySnapshot snapshot : repository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId)) {
+            latestByWarehouse.putIfAbsent(normalizeWarehouse(snapshot.getWarehouseCode()), snapshot);
+        }
+        return latestByWarehouse.values().stream().toList();
+    }
+
+    private String normalizeWarehouse(String warehouseCode) {
+        return warehouseCode == null ? "__NULL__" : warehouseCode;
     }
 
     private int defaultZero(Integer value) {

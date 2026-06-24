@@ -22,6 +22,13 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     Page<Booking> findByShowroomCode(String showroomCode, Pageable pageable);
 
+    boolean existsByShowroomCodeAndPreferredTimeAndPhoneAndStatusIn(
+            String showroomCode,
+            java.time.OffsetDateTime preferredTime,
+            String phone,
+            java.util.Collection<BookingStatus> statuses
+    );
+
     @Query("""
             SELECT b
             FROM Booking b

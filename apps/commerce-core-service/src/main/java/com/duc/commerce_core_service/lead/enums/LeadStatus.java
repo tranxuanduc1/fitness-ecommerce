@@ -7,18 +7,20 @@ import java.util.Set;
 
 public enum LeadStatus implements TransitionableStatus<LeadStatus> {
     NEW,
+    ASSIGNED,
     CONTACTED,
     QUALIFIED,
-    CONVERTED,
-    CLOSED;
+    CLOSED,
+    CANCELLED;
 
     @Override
     public Set<LeadStatus> allowedTransitions() {
         return switch (this) {
-            case NEW -> EnumSet.of(CONTACTED, CLOSED);
-            case CONTACTED -> EnumSet.of(QUALIFIED, CLOSED);
-            case QUALIFIED -> EnumSet.of(CONVERTED, CLOSED);
-            case CONVERTED, CLOSED -> EnumSet.noneOf(LeadStatus.class);
+            case NEW -> EnumSet.of(ASSIGNED, CONTACTED, CLOSED, CANCELLED);
+            case ASSIGNED -> EnumSet.of(CONTACTED, QUALIFIED, CLOSED, CANCELLED);
+            case CONTACTED -> EnumSet.of(QUALIFIED, CLOSED, CANCELLED);
+            case QUALIFIED -> EnumSet.of(CLOSED, CANCELLED);
+            case CLOSED, CANCELLED -> EnumSet.noneOf(LeadStatus.class);
         };
     }
 }

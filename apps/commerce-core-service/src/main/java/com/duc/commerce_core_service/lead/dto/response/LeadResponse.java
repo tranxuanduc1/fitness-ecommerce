@@ -14,6 +14,7 @@ public record LeadResponse(
         String productCode,
         String message,
         LeadStatus status,
+        String assignedSalesCode,
         String utmSource,
         String utmMedium,
         String utmCampaign,

@@ -2,11 +2,17 @@ package com.duc.commerce_core_service.lead.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.common.contact.ContactNormalizationService;
+import com.duc.commerce_core_service.common.contact.PhoneValidationService;
+import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.audit.service.AuditLogService;
+import com.duc.commerce_core_service.common.guard.InMemoryRateLimitGuard;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.service.CustomerService;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
 import com.duc.commerce_core_service.lead.dto.request.CreateLeadRequest;
 import com.duc.commerce_core_service.lead.dto.request.LeadSearchRequest;
 import com.duc.commerce_core_service.lead.dto.request.UpdateLeadRequest;
@@ -23,6 +29,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +44,13 @@ public class LeadService {
     private final LeadMapper mapper;
     private final PaginationHelper paginationHelper;
     private final AuditLogService auditLogService;
+    private final ContactNormalizationService contactNormalizationService;
+    private final PhoneValidationService phoneValidationService;
+    private final InMemoryRateLimitGuard rateLimitGuard;
+    private final LeadAssignmentPolicy assignmentPolicy;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory eventFactory;
+    private final Clock clock;
 
     @Autowired
     public LeadService(
@@ -42,28 +58,65 @@ public class LeadService {
             CustomerService customerService,
             LeadMapper mapper,
             PaginationHelper paginationHelper,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            ContactNormalizationService contactNormalizationService,
+            PhoneValidationService phoneValidationService,
+            InMemoryRateLimitGuard rateLimitGuard,
+            LeadAssignmentPolicy assignmentPolicy,
+            DomainEventPublisher domainEventPublisher,
+            CommerceEventFactory eventFactory,
+            Clock clock
     ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.customerService = customerService;
         this.mapper = mapper;
         this.auditLogService = auditLogService;
+        this.contactNormalizationService = contactNormalizationService;
+        this.phoneValidationService = phoneValidationService;
+        this.rateLimitGuard = rateLimitGuard;
+        this.assignmentPolicy = assignmentPolicy;
+        this.domainEventPublisher = domainEventPublisher;
+        this.eventFactory = eventFactory;
+        this.clock = clock;
     }
 
     public LeadService(LeadRepository repository, CustomerService customerService, LeadMapper mapper, PaginationHelper paginationHelper) {
-        this(repository, customerService, mapper, paginationHelper, null);
+        this(repository, customerService, mapper, paginationHelper, null, null, null, null, null, null, null, Clock.systemUTC());
     }
 
     @Transactional
     public LeadResponse create(CreateLeadRequest request) {
+        return create(request, null);
+    }
+
+    @Transactional
+    public LeadResponse create(CreateLeadRequest request, String requesterIp) {
         Customer customer = request.customerId() == null ? null : customerService.getById(request.customerId());
-        return mapper.toResponse(repository.save(mapper.toEntity(request, customer)));
+        Lead lead = mapper.toEntity(request, customer);
+        normalizeLead(lead);
+        validateLead(lead);
+        applyRateLimit(lead.getPhone(), requesterIp);
+        assignmentPolicy.assign(lead).ifPresent(lead::setAssignedSalesCode);
+        if (lead.getAssignedSalesCode() != null) {
+            lead.setStatus(LeadStatus.ASSIGNED);
+        } else {
+            lead.setStatus(LeadStatus.NEW);
+        }
+
+        Lead saved = repository.save(lead);
+        domainEventPublisher.publish(eventFactory.leadCreated(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
     public LeadResponse createCustomerLead(CreateLeadRequest request) {
         return create(request);
+    }
+
+    @Transactional
+    public LeadResponse createCustomerLead(CreateLeadRequest request, String requesterIp) {
+        return create(request, requesterIp);
     }
 
     @Transactional
@@ -83,8 +136,8 @@ public class LeadService {
         Lead lead = new Lead();
         lead.setCustomer(customer);
         lead.setFullName(fullName);
-        lead.setPhone(phone);
-        lead.setEmail(email);
+        lead.setPhone(contactNormalizationService.normalizePhone(phone));
+        lead.setEmail(contactNormalizationService.normalizeEmail(email));
         lead.setProductCode(productCode);
         lead.setMessage(message);
         lead.setUtmSource(utmSource);
@@ -139,6 +192,8 @@ public class LeadService {
         Map<String, Object> before = snapshot(lead);
         Customer customer = request.customerId() == null ? null : customerService.getById(request.customerId());
         mapper.updateEntity(lead, request, customer);
+        normalizeLead(lead);
+        validateLead(lead);
         Lead saved = repository.save(lead);
         recordAudit("LEAD_UPDATED", "Lead", saved.getId(), before, snapshot(saved));
         return mapper.toResponse(saved);
@@ -177,12 +232,36 @@ public class LeadService {
         data.put("email", lead.getEmail());
         data.put("productCode", lead.getProductCode());
         data.put("status", lead.getStatus());
+        data.put("assignedSalesCode", lead.getAssignedSalesCode());
         return data;
     }
 
     private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {
         if (auditLogService != null) {
             auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
+        }
+    }
+
+    private void normalizeLead(Lead lead) {
+        lead.setPhone(contactNormalizationService.normalizePhone(lead.getPhone()));
+        lead.setEmail(contactNormalizationService.normalizeEmail(lead.getEmail()));
+    }
+
+    private void validateLead(Lead lead) {
+        if (!phoneValidationService.isValid(lead.getPhone())) {
+            throw new BusinessException(ErrorCode.INVALID_CONTACT, "Lead phone is invalid");
+        }
+    }
+
+    private void applyRateLimit(String phone, String requesterIp) {
+        rateLimitGuard.check("lead:phone", phone, 3, Duration.ofMinutes(10));
+        if (requesterIp != null && !requesterIp.isBlank()) {
+            rateLimitGuard.check("lead:ip", requesterIp, 10, Duration.ofMinutes(10));
+        }
+
+        long recentLeadCount = repository.countByPhoneAndCreatedAtAfter(phone, OffsetDateTime.now(clock).minusMinutes(10));
+        if (recentLeadCount >= 3) {
+            throw new BusinessException(ErrorCode.RATE_LIMIT_EXCEEDED, "Lead rate limit exceeded");
         }
     }
 

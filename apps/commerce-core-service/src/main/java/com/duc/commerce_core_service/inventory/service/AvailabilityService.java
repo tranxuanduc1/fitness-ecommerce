@@ -49,7 +49,17 @@ public class AvailabilityService {
         ensureSellable(sku);
 
         OffsetDateTime now = OffsetDateTime.now();
-        List<InventorySnapshot> snapshots = inventorySnapshotRepository.findBySkuId(skuId);
+        List<InventorySnapshot> snapshots = inventorySnapshotRepository.findBySkuIdOrderBySyncedAtDescCreatedAtDesc(skuId)
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        snapshot -> snapshot.getWarehouseCode() == null ? "__NULL__" : snapshot.getWarehouseCode(),
+                        snapshot -> snapshot,
+                        (left, right) -> left,
+                        java.util.LinkedHashMap::new
+                ))
+                .values()
+                .stream()
+                .toList();
         int d365Stock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getD365Stock())).sum();
         int operationalReservedStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getReservedStock())).sum();
         int operationalSafetyStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getSafetyStock())).sum();

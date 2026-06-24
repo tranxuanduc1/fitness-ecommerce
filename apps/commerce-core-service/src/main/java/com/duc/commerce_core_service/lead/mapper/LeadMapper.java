@@ -36,6 +36,7 @@ public class LeadMapper {
                 lead.getProductCode(),
                 lead.getMessage(),
                 lead.getStatus(),
+                lead.getAssignedSalesCode(),
                 lead.getUtmSource(),
                 lead.getUtmMedium(),
                 lead.getUtmCampaign(),

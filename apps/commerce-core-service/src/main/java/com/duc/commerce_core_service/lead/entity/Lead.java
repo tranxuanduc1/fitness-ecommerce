@@ -39,6 +39,9 @@ public class Lead extends BaseEntity {
     @Column(nullable = false, length = 50)
     private LeadStatus status = LeadStatus.NEW;
 
+    @Column(name = "assigned_sales_code", length = 100)
+    private String assignedSalesCode;
+
     @Column(name = "utm_source")
     private String utmSource;
 

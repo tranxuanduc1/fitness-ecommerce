@@ -9,11 +9,16 @@ import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.product.dto.request.CreateSkuRequest;
 import com.duc.commerce_core_service.product.dto.request.SkuSearchRequest;
 import com.duc.commerce_core_service.product.dto.request.UpdateSkuRequest;
+import com.duc.commerce_core_service.product.dto.response.PriceSummaryResponse;
 import com.duc.commerce_core_service.product.dto.response.SkuResponse;
+import com.duc.commerce_core_service.product.entity.Price;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
 import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.product.enums.CurrencyCode;
+import com.duc.commerce_core_service.product.enums.PriceSource;
 import com.duc.commerce_core_service.product.enums.SkuStatus;
 import com.duc.commerce_core_service.product.mapper.SkuMapper;
+import com.duc.commerce_core_service.product.repository.PriceRepository;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
 import com.duc.commerce_core_service.product.repository.SkuRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
@@ -29,6 +34,8 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -36,6 +43,7 @@ public class SkuService {
 
     private final SkuRepository repository;
     private final ProductCommercialRepository productRepository;
+    private final PriceRepository priceRepository;
     private final SkuMapper mapper;
     private final PaginationHelper paginationHelper;
     private final AuditLogService auditLogService;
@@ -44,6 +52,7 @@ public class SkuService {
     public SkuService(
             SkuRepository repository,
             ProductCommercialRepository productRepository,
+            PriceRepository priceRepository,
             SkuMapper mapper,
             PaginationHelper paginationHelper,
             AuditLogService auditLogService
@@ -51,6 +60,7 @@ public class SkuService {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.productRepository = productRepository;
+        this.priceRepository = priceRepository;
         this.mapper = mapper;
         this.auditLogService = auditLogService;
     }
@@ -58,10 +68,11 @@ public class SkuService {
     public SkuService(
             SkuRepository repository,
             ProductCommercialRepository productRepository,
+            PriceRepository priceRepository,
             SkuMapper mapper,
             PaginationHelper paginationHelper
     ) {
-        this(repository, productRepository, mapper, paginationHelper, null);
+        this(repository, productRepository, priceRepository, mapper, paginationHelper, null);
     }
 
     @Transactional
@@ -75,6 +86,7 @@ public class SkuService {
                         "Product not found with id: " + request.productId()
                 ));
         Sku saved = repository.save(mapper.toEntity(request, product));
+        savePriceVersion(saved, request.currency(), request.basePrice(), request.salePrice(), request.effectiveFrom(), request.effectiveTo(), request.source());
         recordAudit("SKU_CREATED", "Sku", saved.getId(), null, snapshot(saved));
         return toResponse(saved);
     }
@@ -146,6 +158,7 @@ public class SkuService {
         Map<String, Object> beforePrice = priceSnapshot(sku);
         mapper.updateEntity(sku, request);
         Sku saved = repository.save(sku);
+        savePriceVersionIfRequested(saved, request);
         recordAudit("SKU_UPDATED", "Sku", saved.getId(), before, snapshot(saved));
         if (!beforePrice.equals(priceSnapshot(saved))) {
             recordAudit("PRICE_UPDATED", "Sku", saved.getId(), beforePrice, priceSnapshot(saved));
@@ -205,28 +218,48 @@ public class SkuService {
     }
 
     public BigDecimal getCurrentSellPrice(Sku sku) {
-        if (sku == null || sku.getBasePrice() == null) {
+        Price price = findLatestPrice(sku).orElse(null);
+        if (price == null || price.getBasePrice() == null) {
             return null;
         }
 
-        BigDecimal currentSalePrice = getCurrentSalePrice(sku);
-        return currentSalePrice == null ? sku.getBasePrice() : currentSalePrice;
+        BigDecimal currentSalePrice = getCurrentSalePrice(price);
+        return currentSalePrice == null ? price.getBasePrice() : currentSalePrice;
     }
 
     public BigDecimal getCurrentSalePrice(Sku sku) {
-        if (sku == null || sku.getSalePrice() == null) {
+        return getCurrentSalePrice(findLatestPrice(sku).orElse(null));
+    }
+
+    @Transactional(readOnly = true)
+    public PriceSummaryResponse getCurrentPriceSummary(Sku sku) {
+        Price price = findLatestPrice(sku).orElse(null);
+        return mapper.toPriceSummaryResponse(price, getCurrentSalePrice(price), getCurrentSellPrice(price));
+    }
+
+    private BigDecimal getCurrentSellPrice(Price price) {
+        if (price == null || price.getBasePrice() == null) {
+            return null;
+        }
+
+        BigDecimal currentSalePrice = getCurrentSalePrice(price);
+        return currentSalePrice == null ? price.getBasePrice() : currentSalePrice;
+    }
+
+    private BigDecimal getCurrentSalePrice(Price price) {
+        if (price == null || price.getSalePrice() == null) {
             return null;
         }
 
         OffsetDateTime now = OffsetDateTime.now();
-        boolean saleStarted = sku.getEffectiveFrom() == null || !sku.getEffectiveFrom().isAfter(now);
-        boolean saleNotEnded = sku.getEffectiveTo() == null || sku.getEffectiveTo().isAfter(now);
+        boolean saleStarted = price.getEffectiveFrom() == null || !price.getEffectiveFrom().isAfter(now);
+        boolean saleNotEnded = price.getEffectiveTo() == null || price.getEffectiveTo().isAfter(now);
 
-        return saleStarted && saleNotEnded ? sku.getSalePrice() : null;
+        return saleStarted && saleNotEnded ? price.getSalePrice() : null;
     }
 
     private SkuResponse toResponse(Sku sku) {
-        return mapper.toResponse(sku, getCurrentSellPrice(sku));
+        return mapper.toResponse(sku, getCurrentPriceSummary(sku));
     }
 
     private void transitionStatus(Sku sku, SkuStatus target) {
@@ -246,21 +279,96 @@ public class SkuService {
         data.put("name", sku.getName());
         data.put("sellable", sku.getSellable());
         data.put("status", sku.getStatus());
-        data.put("basePrice", sku.getBasePrice());
-        data.put("salePrice", sku.getSalePrice());
-        data.put("effectiveFrom", sku.getEffectiveFrom());
-        data.put("effectiveTo", sku.getEffectiveTo());
+        data.put("price", priceSnapshot(sku));
         return data;
     }
 
     private Map<String, Object> priceSnapshot(Sku sku) {
+        Price price = findLatestPrice(sku).orElse(null);
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("basePrice", sku.getBasePrice());
-        data.put("salePrice", sku.getSalePrice());
-        data.put("effectiveFrom", sku.getEffectiveFrom());
-        data.put("effectiveTo", sku.getEffectiveTo());
-        data.put("currency", sku.getCurrency());
+        data.put("basePrice", price == null ? null : price.getBasePrice());
+        data.put("salePrice", price == null ? null : price.getSalePrice());
+        data.put("effectiveFrom", price == null ? null : price.getEffectiveFrom());
+        data.put("effectiveTo", price == null ? null : price.getEffectiveTo());
+        data.put("currency", price == null ? null : price.getCurrency());
+        data.put("source", price == null ? null : price.getSource());
         return data;
+    }
+
+    private Optional<Price> findLatestPrice(Sku sku) {
+        if (sku == null || sku.getId() == null) {
+            return Optional.empty();
+        }
+        return priceRepository.findTopBySkuIdOrderByEffectiveFromDescUpdatedAtDescCreatedAtDesc(sku.getId());
+    }
+
+    private void savePriceVersionIfRequested(Sku sku, UpdateSkuRequest request) {
+        if (request.currency() == null
+                && request.basePrice() == null
+                && request.salePrice() == null
+                && request.effectiveFrom() == null
+                && request.effectiveTo() == null
+                && request.source() == null) {
+            return;
+        }
+
+        Price current = findLatestPrice(sku).orElse(null);
+        savePriceVersion(
+                sku,
+                request.currency() != null ? request.currency() : current == null ? CurrencyCode.VND : current.getCurrency(),
+                request.basePrice() != null ? request.basePrice() : current == null ? null : current.getBasePrice(),
+                request.salePrice() != null ? request.salePrice() : current == null ? null : current.getSalePrice(),
+                request.effectiveFrom() != null ? request.effectiveFrom() : current == null ? OffsetDateTime.now() : current.getEffectiveFrom(),
+                request.effectiveTo() != null ? request.effectiveTo() : current == null ? null : current.getEffectiveTo(),
+                request.source() != null ? request.source() : current == null ? PriceSource.MANUAL : current.getSource()
+        );
+    }
+
+    private Price savePriceVersion(
+            Sku sku,
+            CurrencyCode currency,
+            BigDecimal basePrice,
+            BigDecimal salePrice,
+            OffsetDateTime effectiveFrom,
+            OffsetDateTime effectiveTo,
+            PriceSource source
+    ) {
+        if (basePrice == null) {
+            throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Base price is required");
+        }
+
+        CurrencyCode resolvedCurrency = currency == null ? CurrencyCode.VND : currency;
+        OffsetDateTime resolvedEffectiveFrom = effectiveFrom == null ? OffsetDateTime.now() : effectiveFrom;
+        PriceSource resolvedSource = source == null ? PriceSource.MANUAL : source;
+
+        Price current = findLatestPrice(sku).orElse(null);
+        if (current != null
+                && current.getCurrency() == resolvedCurrency
+                && current.getBasePrice().compareTo(basePrice) == 0
+                && compareNullable(current.getSalePrice(), salePrice)
+                && Objects.equals(current.getEffectiveFrom(), resolvedEffectiveFrom)
+                && Objects.equals(current.getEffectiveTo(), effectiveTo)
+                && current.getSource() == resolvedSource) {
+            return current;
+        }
+
+        Price price = new Price();
+        price.setSku(sku);
+        price.setCurrency(resolvedCurrency);
+        price.setBasePrice(basePrice);
+        price.setSalePrice(salePrice);
+        price.setEffectiveFrom(resolvedEffectiveFrom);
+        price.setEffectiveTo(effectiveTo);
+        price.setSource(resolvedSource);
+        price.setSyncedAt(OffsetDateTime.now());
+        return priceRepository.save(price);
+    }
+
+    private boolean compareNullable(BigDecimal left, BigDecimal right) {
+        if (left == null || right == null) {
+            return left == right;
+        }
+        return left.compareTo(right) == 0;
     }
 
     private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {

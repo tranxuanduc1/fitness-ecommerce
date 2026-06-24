@@ -16,7 +16,11 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
 
     List<InventorySnapshot> findBySkuId(UUID skuId);
 
-    Optional<InventorySnapshot> findBySkuIdAndWarehouseCode(UUID skuId, String warehouseCode);
+    List<InventorySnapshot> findBySkuIdOrderBySyncedAtDescCreatedAtDesc(UUID skuId);
+
+    Optional<InventorySnapshot> findTopBySkuIdAndWarehouseCodeOrderBySyncedAtDescCreatedAtDesc(UUID skuId, String warehouseCode);
+
+    boolean existsBySkuIdAndWarehouseCodeAndSourceAndSyncedAt(UUID skuId, String warehouseCode, InventorySource source, java.time.OffsetDateTime syncedAt);
 
     @Query("""
             SELECT COALESCE(SUM(i.d365Stock), 0)
