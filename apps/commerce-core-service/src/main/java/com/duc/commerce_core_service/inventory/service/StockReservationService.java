@@ -69,15 +69,18 @@ public class StockReservationService {
                 StockReservationStatus.ACTIVE,
                 OffsetDateTime.now()
         );
-        reservations.forEach(reservation -> reservation.setStatus(StockReservationStatus.EXPIRED));
+        reservations.forEach(reservation -> transitionStatus(reservation, StockReservationStatus.EXPIRED));
         repository.saveAll(reservations);
     }
 
     private void updateStatus(UUID checkoutSessionId, StockReservationStatus status) {
         List<StockReservation> reservations = repository.findByCheckoutSessionId(checkoutSessionId);
-        reservations.stream()
-                .filter(reservation -> reservation.getStatus() == StockReservationStatus.ACTIVE)
-                .forEach(reservation -> reservation.setStatus(status));
+        reservations.forEach(reservation -> transitionStatus(reservation, status));
         repository.saveAll(reservations);
+    }
+
+    private void transitionStatus(StockReservation reservation, StockReservationStatus target) {
+        reservation.getStatus().ensureCanTransitionTo(target, "stock reservation " + reservation.getId());
+        reservation.setStatus(target);
     }
 }

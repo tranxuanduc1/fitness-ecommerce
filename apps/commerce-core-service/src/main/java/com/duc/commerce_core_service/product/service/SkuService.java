@@ -135,15 +135,15 @@ public class SkuService {
     @Transactional
     public Sku updateStatus(UUID id, SkuStatus status) {
         Sku sku = findActiveById(id);
-        sku.setStatus(status);
+        transitionStatus(sku, status);
         return repository.save(sku);
     }
 
     @Transactional
     public void delete(UUID id) {
         Sku sku = findActiveById(id);
+        transitionStatus(sku, SkuStatus.DELETED);
         sku.setDeletedAt(OffsetDateTime.now());
-        sku.setStatus(SkuStatus.DELETED);
         repository.save(sku);
     }
 
@@ -196,6 +196,11 @@ public class SkuService {
 
     private SkuResponse toResponse(Sku sku) {
         return mapper.toResponse(sku, getCurrentSellPrice(sku));
+    }
+
+    private void transitionStatus(Sku sku, SkuStatus target) {
+        sku.getStatus().ensureCanTransitionTo(target, "sku " + sku.getId());
+        sku.setStatus(target);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

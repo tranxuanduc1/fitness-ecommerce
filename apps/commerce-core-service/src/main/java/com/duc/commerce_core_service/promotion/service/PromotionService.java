@@ -122,7 +122,7 @@ public class PromotionService {
     @Transactional
     public Promotion updateStatus(UUID id, PromotionStatus status) {
         Promotion promotion = findActiveById(id);
-        promotion.setStatus(status);
+        transitionStatus(promotion, status);
         return repository.save(promotion);
     }
 
@@ -148,6 +148,11 @@ public class PromotionService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(Promotion promotion, PromotionStatus target) {
+        promotion.getStatus().ensureCanTransitionTo(target, "promotion " + promotion.getId());
+        promotion.setStatus(target);
     }
 
 }

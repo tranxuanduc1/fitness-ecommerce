@@ -228,8 +228,7 @@ public class CheckoutSessionService {
     @Transactional
     public CheckoutSession reserve(UUID id, OffsetDateTime reservedUntil) {
         CheckoutSession session = findById(id);
-        requireStatus(session, CheckoutSessionStatus.PREPARED);
-        session.setStatus(CheckoutSessionStatus.RESERVED);
+        transitionStatus(session, CheckoutSessionStatus.RESERVED);
         session.setReservedUntil(reservedUntil);
         stockReservationService.reserveForCheckout(session, cartService.listItems(session.getCart().getId()), reservedUntil);
         return repository.save(session);
@@ -238,11 +237,7 @@ public class CheckoutSessionService {
     @Transactional
     public CheckoutSession complete(UUID id) {
         CheckoutSession session = findById(id);
-        if (session.getStatus() != CheckoutSessionStatus.PREPARED && session.getStatus() != CheckoutSessionStatus.RESERVED) {
-            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION, "Checkout session cannot be completed from status: " + session.getStatus());
-        }
-
-        session.setStatus(CheckoutSessionStatus.COMPLETED);
+        transitionStatus(session, CheckoutSessionStatus.COMPLETED);
         CheckoutSession saved = repository.save(session);
         stockReservationService.completeByCheckoutSession(session.getId());
         cartService.markCheckedOut(session.getCart().getId());
@@ -252,11 +247,7 @@ public class CheckoutSessionService {
     @Transactional
     public CheckoutSession cancel(UUID id) {
         CheckoutSession session = findById(id);
-        if (session.getStatus() == CheckoutSessionStatus.COMPLETED) {
-            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION, "Completed checkout session cannot be cancelled");
-        }
-
-        session.setStatus(CheckoutSessionStatus.CANCELLED);
+        transitionStatus(session, CheckoutSessionStatus.CANCELLED);
         CheckoutSession saved = repository.save(session);
         stockReservationService.releaseByCheckoutSession(session.getId());
         return saved;
@@ -265,11 +256,7 @@ public class CheckoutSessionService {
     @Transactional
     public CheckoutSession expire(UUID id) {
         CheckoutSession session = findById(id);
-        if (session.getStatus() == CheckoutSessionStatus.COMPLETED) {
-            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION, "Completed checkout session cannot be expired");
-        }
-
-        session.setStatus(CheckoutSessionStatus.EXPIRED);
+        transitionStatus(session, CheckoutSessionStatus.EXPIRED);
         CheckoutSession saved = repository.save(session);
         stockReservationService.expireByCheckoutSession(session.getId());
         return saved;
@@ -305,13 +292,9 @@ public class CheckoutSessionService {
         return sessionCode;
     }
 
-    private void requireStatus(CheckoutSession session, CheckoutSessionStatus expected) {
-        if (session.getStatus() != expected) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_STATUS_TRANSITION,
-                    "Expected checkout session status " + expected + " but was " + session.getStatus()
-            );
-        }
+    private void transitionStatus(CheckoutSession session, CheckoutSessionStatus target) {
+        session.getStatus().ensureCanTransitionTo(target, "checkout session " + session.getId());
+        session.setStatus(target);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

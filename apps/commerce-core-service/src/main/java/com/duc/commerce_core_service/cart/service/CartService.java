@@ -112,7 +112,7 @@ public class CartService {
     @Transactional
     public Cart getOrCreateCustomerCart(UUID customerId) {
         Customer customer = customerService.getById(customerId);
-        Cart cart = cartRepository.findByCustomerId(customerId).orElseGet(Cart::new);
+        Cart cart = cartRepository.findByCustomerIdAndStatus(customerId, CartStatus.ACTIVE).orElseGet(Cart::new);
         cart.setCustomer(customer);
         cart.setGuestToken(null);
         cart.setStatus(CartStatus.ACTIVE);
@@ -419,7 +419,7 @@ public class CartService {
     @Transactional
     public Cart expire(UUID cartId) {
         Cart cart = findActiveCart(cartId);
-        cart.setStatus(CartStatus.EXPIRED);
+        transitionStatus(cart, CartStatus.EXPIRED);
         cart.setExpiresAt(OffsetDateTime.now());
         return cartRepository.save(cart);
     }
@@ -427,7 +427,7 @@ public class CartService {
     @Transactional
     public Cart markCheckedOut(UUID cartId) {
         Cart cart = findActiveCart(cartId);
-        cart.setStatus(CartStatus.CHECKED_OUT);
+        transitionStatus(cart, CartStatus.CHECKED_OUT);
         return cartRepository.save(cart);
     }
 
@@ -444,7 +444,7 @@ public class CartService {
             addItem(customerCart.getId(), guestItem.getSku().getId(), guestItem.getQuantity());
         }
 
-        guestCart.setStatus(CartStatus.EXPIRED);
+        transitionStatus(guestCart, CartStatus.EXPIRED);
         guestCart.setExpiresAt(OffsetDateTime.now());
         cartRepository.save(guestCart);
         Cart updated = validateAndRefreshCart(customerCart.getId());
@@ -564,6 +564,11 @@ public class CartService {
             cart.setCartDiscountAmount(BigDecimal.ZERO);
             return BigDecimal.ZERO;
         }
+    }
+
+    private void transitionStatus(Cart cart, CartStatus target) {
+        cart.getStatus().ensureCanTransitionTo(target, "cart " + cart.getId());
+        cart.setStatus(target);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

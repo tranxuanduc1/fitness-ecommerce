@@ -151,7 +151,7 @@ public class CustomerService {
     @Transactional
     public Customer updateStatus(UUID id, CustomerStatus status) {
         Customer customer = findActiveById(id);
-        customer.setStatus(status);
+        transitionStatus(customer, status);
         return repository.save(customer);
     }
 
@@ -186,6 +186,11 @@ public class CustomerService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(Customer customer, CustomerStatus target) {
+        customer.getStatus().ensureCanTransitionTo(target, "customer " + customer.getId());
+        customer.setStatus(target);
     }
 
 }

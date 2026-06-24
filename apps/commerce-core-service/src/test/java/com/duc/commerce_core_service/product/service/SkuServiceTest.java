@@ -1,6 +1,7 @@
 package com.duc.commerce_core_service.product.service;
 
 import com.duc.commerce_core_service.common.exception.ErrorCode;
+import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import com.duc.commerce_core_service.common.pagination.PaginationProperties;
@@ -25,6 +26,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class SkuServiceTest {
@@ -80,6 +83,32 @@ class SkuServiceTest {
         assertThatThrownBy(() -> service.getCurrentSellPrice(sku.getId()))
                 .isInstanceOfSatisfying(ResourceNotFoundException.class, ex ->
                         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.PRICE_NOT_FOUND));
+    }
+
+    @Test
+    void updateStatusRejectsTransitionFromDeleted() {
+        Sku sku = sku(BigDecimal.valueOf(100));
+        sku.setStatus(SkuStatus.DELETED);
+        when(repository.findByIdAndDeletedAtIsNull(sku.getId())).thenReturn(Optional.of(sku));
+
+        assertThatThrownBy(() -> service.updateStatus(sku.getId(), SkuStatus.ACTIVE))
+                .isInstanceOfSatisfying(BusinessException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION));
+
+        verify(repository, never()).save(sku);
+    }
+
+    @Test
+    void deleteRejectsAlreadyDeletedStatus() {
+        Sku sku = sku(BigDecimal.valueOf(100));
+        sku.setStatus(SkuStatus.DELETED);
+        when(repository.findByIdAndDeletedAtIsNull(sku.getId())).thenReturn(Optional.of(sku));
+
+        assertThatThrownBy(() -> service.delete(sku.getId()))
+                .isInstanceOfSatisfying(BusinessException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION));
+
+        verify(repository, never()).save(sku);
     }
 
     private Sku sku(BigDecimal basePrice) {

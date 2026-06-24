@@ -127,7 +127,7 @@ public class LeadService {
     @Transactional
     public Lead updateStatus(UUID id, LeadStatus status) {
         Lead lead = getById(id);
-        lead.setStatus(status);
+        transitionStatus(lead, status);
         return repository.save(lead);
     }
 
@@ -138,6 +138,11 @@ public class LeadService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(Lead lead, LeadStatus target) {
+        lead.getStatus().ensureCanTransitionTo(target, "lead " + lead.getId());
+        lead.setStatus(target);
     }
 
 }

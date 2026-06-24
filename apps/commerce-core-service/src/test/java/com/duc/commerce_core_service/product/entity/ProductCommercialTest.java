@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.time.OffsetDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ProductCommercialTest {
 
@@ -38,6 +39,7 @@ class ProductCommercialTest {
     @Test
     void softDeleteMarksProductDeleted() {
         ProductCommercial product = new ProductCommercial();
+        product.setStatus(ProductCommercialStatus.ACTIVE);
 
         product.softDelete();
 
@@ -49,11 +51,23 @@ class ProductCommercialTest {
     @Test
     void activateAndDeactivateChangeStatus() {
         ProductCommercial product = new ProductCommercial();
+        product.setStatus(ProductCommercialStatus.ACTIVE);
 
         product.deactivate();
         assertThat(product.getStatus()).isEqualTo(ProductCommercialStatus.INACTIVE);
 
         product.activate();
         assertThat(product.getStatus()).isEqualTo(ProductCommercialStatus.ACTIVE);
+    }
+
+    @Test
+    void activateRejectsDeletedProduct() {
+        ProductCommercial product = new ProductCommercial();
+        product.setId(java.util.UUID.randomUUID());
+        product.setStatus(ProductCommercialStatus.ACTIVE);
+        product.softDelete();
+
+        assertThatThrownBy(product::activate)
+                .hasMessageContaining("Invalid status transition");
     }
 }

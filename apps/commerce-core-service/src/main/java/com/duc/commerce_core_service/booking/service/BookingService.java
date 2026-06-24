@@ -135,8 +135,13 @@ public class BookingService {
     @Transactional
     public Booking updateStatus(UUID id, BookingStatus status) {
         Booking booking = getById(id);
-        booking.setStatus(status);
+        transitionStatus(booking, status);
         return repository.save(booking);
+    }
+
+    private void transitionStatus(Booking booking, BookingStatus target) {
+        booking.getStatus().ensureCanTransitionTo(target, "booking " + booking.getId());
+        booking.setStatus(target);
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

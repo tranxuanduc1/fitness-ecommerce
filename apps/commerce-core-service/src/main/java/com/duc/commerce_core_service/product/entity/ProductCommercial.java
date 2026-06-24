@@ -74,15 +74,18 @@ public class ProductCommercial extends SoftDeletableEntity {
     }
 
     public void softDelete() {
+        this.status.ensureCanTransitionTo(ProductCommercialStatus.DELETED, "product " + getId());
         markDeleted();
         this.status = ProductCommercialStatus.DELETED;
     }
 
     public void activate() {
+        this.status.ensureCanTransitionTo(ProductCommercialStatus.ACTIVE, "product " + getId());
         this.status = ProductCommercialStatus.ACTIVE;
     }
 
     public void deactivate() {
+        this.status.ensureCanTransitionTo(ProductCommercialStatus.INACTIVE, "product " + getId());
         this.status = ProductCommercialStatus.INACTIVE;
     }
 

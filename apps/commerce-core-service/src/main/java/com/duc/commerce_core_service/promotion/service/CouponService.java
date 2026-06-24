@@ -290,7 +290,7 @@ public class CouponService {
         Coupon coupon = findActiveById(id);
         coupon.setUsedCount(coupon.getUsedCount() + 1);
         if (coupon.getTotalQuota() != null && coupon.getUsedCount() >= coupon.getTotalQuota()) {
-            coupon.setStatus(CouponStatus.EXHAUSTED);
+            transitionStatus(coupon, CouponStatus.EXHAUSTED);
         }
         return repository.save(coupon);
     }
@@ -303,7 +303,7 @@ public class CouponService {
     @Transactional
     public Coupon updateStatus(UUID id, CouponStatus status) {
         Coupon coupon = findActiveById(id);
-        coupon.setStatus(status);
+        transitionStatus(coupon, status);
         return repository.save(coupon);
     }
 
@@ -329,5 +329,10 @@ public class CouponService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(Coupon coupon, CouponStatus target) {
+        coupon.getStatus().ensureCanTransitionTo(target, "coupon " + coupon.getId());
+        coupon.setStatus(target);
     }
 }

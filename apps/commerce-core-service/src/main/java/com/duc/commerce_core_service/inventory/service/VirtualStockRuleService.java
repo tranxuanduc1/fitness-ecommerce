@@ -126,7 +126,7 @@ public class VirtualStockRuleService {
     @Transactional
     public VirtualStockRule updateStatus(UUID id, VirtualStockRuleStatus status) {
         VirtualStockRule rule = findActiveById(id);
-        rule.setStatus(status);
+        transitionStatus(rule, status);
         return repository.save(rule);
     }
 
@@ -156,6 +156,11 @@ public class VirtualStockRuleService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(VirtualStockRule rule, VirtualStockRuleStatus target) {
+        rule.getStatus().ensureCanTransitionTo(target, "virtual stock rule " + rule.getId());
+        rule.setStatus(target);
     }
 
 }

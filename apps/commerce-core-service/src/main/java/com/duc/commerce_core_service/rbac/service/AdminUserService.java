@@ -134,7 +134,7 @@ public class AdminUserService {
     @Transactional
     public AdminUser updateStatus(UUID id, AdminUserStatus status) {
         AdminUser user = findActiveById(id);
-        user.setStatus(status);
+        transitionStatus(user, status);
         return repository.save(user);
     }
 
@@ -160,6 +160,11 @@ public class AdminUserService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void transitionStatus(AdminUser user, AdminUserStatus target) {
+        user.getStatus().ensureCanTransitionTo(target, "admin user " + user.getId());
+        user.setStatus(target);
     }
 
 }

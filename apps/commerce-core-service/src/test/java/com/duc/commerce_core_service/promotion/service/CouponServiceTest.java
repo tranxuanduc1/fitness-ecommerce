@@ -141,6 +141,18 @@ class CouponServiceTest {
                         assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_COUPON));
     }
 
+    @Test
+    void updateStatusRejectsExpiredCouponTransition() {
+        Promotion promotion = promotion(DiscountType.FIXED_AMOUNT, BigDecimal.valueOf(10));
+        Coupon coupon = coupon(promotion);
+        coupon.setStatus(CouponStatus.EXPIRED);
+        when(repository.findByIdAndDeletedAtIsNull(coupon.getId())).thenReturn(Optional.of(coupon));
+
+        assertThatThrownBy(() -> service.updateStatus(coupon.getId(), CouponStatus.ACTIVE))
+                .isInstanceOfSatisfying(BusinessException.class, ex ->
+                        assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION));
+    }
+
     private Coupon coupon(Promotion promotion) {
         Coupon coupon = new Coupon();
         coupon.setId(UUID.randomUUID());
