@@ -25,6 +25,9 @@ public class Customer extends SoftDeletableEntity {
     @Column(name = "full_name")
     private String fullName;
 
+    @Column(name = "password_hash", columnDefinition = "TEXT")
+    private String passwordHash;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private CustomerStatus status = CustomerStatus.ACTIVE;

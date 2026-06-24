@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,16 +32,19 @@ public class AdminBookingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('BOOKING_UPDATE')")
     public ApiResponse<BookingResponse> createBookingForAdmin(@Valid @RequestBody CreateBookingRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('BOOKING_READ')")
     public ApiResponse<BookingResponse> getBookingForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('BOOKING_READ')")
     public ApiResponse<PageResponse<BookingResponse>> searchBookingsForAdmin(
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) BookingStatus status,
@@ -57,6 +61,7 @@ public class AdminBookingController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('BOOKING_UPDATE')")
     public ApiResponse<BookingResponse> updateBookingForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateBookingRequest request
@@ -65,6 +70,7 @@ public class AdminBookingController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('BOOKING_STATUS_UPDATE')")
     public ApiResponse<BookingResponse> updateBookingStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateBookingStatusRequest request

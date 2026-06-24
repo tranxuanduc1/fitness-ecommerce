@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,26 +33,31 @@ public class AdminSkuController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('SKU_CREATE')")
     public ApiResponse<SkuResponse> createSkuForAdmin(@Valid @RequestBody CreateSkuRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('SKU_READ')")
     public ApiResponse<SkuResponse> getSkuForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/code/{skuCode}")
+    @PreAuthorize("hasAuthority('SKU_READ')")
     public ApiResponse<SkuResponse> getSkuByCodeForAdmin(@PathVariable String skuCode) {
         return ApiResponse.success(service.getResponseBySkuCode(skuCode));
     }
 
     @GetMapping("/product/{productId}")
+    @PreAuthorize("hasAuthority('SKU_READ')")
     public ApiResponse<List<SkuResponse>> listSkusByProductForAdmin(@PathVariable UUID productId) {
         return ApiResponse.success(service.listResponseByProduct(productId));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('SKU_READ')")
     public ApiResponse<PageResponse<SkuResponse>> searchSkusForAdmin(
             @RequestParam(required = false) UUID productId,
             @RequestParam(required = false) String keyword,
@@ -64,11 +70,13 @@ public class AdminSkuController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('SKU_UPDATE','PRICE_UPDATE')")
     public ApiResponse<SkuResponse> updateSkuForAdmin(@PathVariable UUID id, @Valid @RequestBody UpdateSkuRequest request) {
         return ApiResponse.success(service.update(id, request));
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('SKU_UPDATE')")
     public ApiResponse<SkuResponse> updateSkuStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateSkuStatusRequest request
@@ -78,6 +86,7 @@ public class AdminSkuController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('SKU_DELETE')")
     public void deleteSkuForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }

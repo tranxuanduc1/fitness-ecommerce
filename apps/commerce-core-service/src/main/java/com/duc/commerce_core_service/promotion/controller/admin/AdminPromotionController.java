@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,21 +32,25 @@ public class AdminPromotionController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PROMOTION_CREATE')")
     public ApiResponse<PromotionResponse> createPromotionForAdmin(@Valid @RequestBody CreatePromotionRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('PROMOTION_READ')")
     public ApiResponse<PromotionResponse> getPromotionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/code/{promotionCode}")
+    @PreAuthorize("hasAuthority('PROMOTION_READ')")
     public ApiResponse<PromotionResponse> getPromotionByCodeForAdmin(@PathVariable String promotionCode) {
         return ApiResponse.success(service.getResponseByCode(promotionCode));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PROMOTION_READ')")
     public ApiResponse<PageResponse<PromotionResponse>> searchPromotionsForAdmin(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) PromotionStatus status,
@@ -57,6 +62,7 @@ public class AdminPromotionController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('PROMOTION_UPDATE')")
     public ApiResponse<PromotionResponse> updatePromotionForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePromotionRequest request
@@ -65,6 +71,7 @@ public class AdminPromotionController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('PROMOTION_UPDATE')")
     public ApiResponse<PromotionResponse> updatePromotionStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdatePromotionStatusRequest request
@@ -74,6 +81,7 @@ public class AdminPromotionController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('PROMOTION_DELETE')")
     public void deletePromotionForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }

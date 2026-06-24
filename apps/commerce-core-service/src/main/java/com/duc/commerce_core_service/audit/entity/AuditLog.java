@@ -24,6 +24,9 @@ public class AuditLog extends BaseEntity {
     @Column(name = "actor_id")
     private UUID actorId;
 
+    @Column(name = "actor_email", length = 255)
+    private String actorEmail;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "actor_type", nullable = false, length = 50)
     private AuditActorType actorType;

@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.rbac.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,12 +33,14 @@ public class RoleService {
     private final PermissionService permissionService;
     private final RoleMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public RoleService(RoleRepository repository, PermissionService permissionService, RoleMapper mapper, PaginationHelper paginationHelper) {
+    public RoleService(RoleRepository repository, PermissionService permissionService, RoleMapper mapper, PaginationHelper paginationHelper, AuditLogService auditLogService) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.permissionService = permissionService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -49,7 +54,9 @@ public class RoleService {
                 : request.permissionIds().stream()
                         .map(permissionService::findActiveById)
                         .collect(java.util.stream.Collectors.toSet());
-        return mapper.toResponse(repository.save(mapper.toEntity(request, permissions)));
+        Role saved = repository.save(mapper.toEntity(request, permissions));
+        auditLogService.recordAdminAction("ROLE_CREATED", "Role", saved.getId(), null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -106,9 +113,12 @@ public class RoleService {
     @Transactional
     public Role assignPermission(UUID roleId, UUID permissionId) {
         Role role = findActiveById(roleId);
+        Map<String, Object> before = snapshot(role);
         Permission permission = permissionService.findActiveById(permissionId);
         role.getPermissions().add(permission);
-        return repository.save(role);
+        Role saved = repository.save(role);
+        auditLogService.recordAdminAction("ROLE_UPDATED", "Role", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -119,8 +129,11 @@ public class RoleService {
     @Transactional
     public Role removePermission(UUID roleId, UUID permissionId) {
         Role role = findActiveById(roleId);
+        Map<String, Object> before = snapshot(role);
         role.getPermissions().removeIf(permission -> permission.getId().equals(permissionId));
-        return repository.save(role);
+        Role saved = repository.save(role);
+        auditLogService.recordAdminAction("ROLE_UPDATED", "Role", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -131,8 +144,10 @@ public class RoleService {
     @Transactional
     public void delete(UUID id) {
         Role role = findActiveById(id);
+        Map<String, Object> before = snapshot(role);
         role.setDeletedAt(OffsetDateTime.now());
         repository.save(role);
+        auditLogService.recordAdminAction("ROLE_DELETED", "Role", role.getId(), before, snapshot(role));
     }
 
     Role findActiveById(UUID id) {
@@ -145,6 +160,17 @@ public class RoleService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private Map<String, Object> snapshot(Role role) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", role.getId());
+        data.put("roleCode", role.getRoleCode());
+        data.put("name", role.getName());
+        data.put("description", role.getDescription());
+        data.put("permissionCodes", role.getPermissions().stream().map(Permission::getPermissionCode).sorted().toList());
+        data.put("deletedAt", role.getDeletedAt());
+        return data;
     }
 
 }

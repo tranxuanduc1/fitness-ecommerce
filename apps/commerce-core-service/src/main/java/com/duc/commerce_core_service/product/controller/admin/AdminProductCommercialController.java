@@ -14,6 +14,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -42,6 +43,7 @@ public class AdminProductCommercialController {
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_CREATE')")
     public ApiResponse<ProductCommercialResponse> createProductForAdmin(
             @Valid @RequestBody CreateProductCommercialRequest request
     ) {
@@ -60,6 +62,7 @@ public class AdminProductCommercialController {
      * GET /api/v1/admin/commerce/products-commercial?status=ACTIVE
      */
     @GetMapping
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_READ')")
     public ApiResponse<PageResponse<ProductListResponse>> searchProductsForAdmin(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String brand,
@@ -95,6 +98,7 @@ public class AdminProductCommercialController {
      * GET /api/v1/admin/commerce/products-commercial/018fdc2a-...
      */
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_READ')")
     public ApiResponse<ProductDetailResponse> getProductDetailForAdmin(
             @PathVariable UUID id
     ) {
@@ -109,6 +113,7 @@ public class AdminProductCommercialController {
      * GET /api/v1/admin/commerce/products-commercial/code/KS-GM-G99
      */
     @GetMapping("/code/{productCode}")
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_READ')")
     public ApiResponse<ProductCommercialResponse> getProductByCodeForAdmin(
             @PathVariable String productCode
     ) {
@@ -126,6 +131,7 @@ public class AdminProductCommercialController {
      * PATCH /api/v1/admin/commerce/products-commercial/{id}
      */
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_UPDATE')")
     public ApiResponse<ProductCommercialResponse> updateProductForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateProductCommercialRequest request
@@ -141,6 +147,7 @@ public class AdminProductCommercialController {
      * PATCH /api/v1/admin/commerce/products-commercial/{id}/activate
      */
     @PatchMapping("/{id}/activate")
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_UPDATE')")
     public ApiResponse<ProductCommercialResponse> activateProductForAdmin(
             @PathVariable UUID id
     ) {
@@ -155,6 +162,7 @@ public class AdminProductCommercialController {
      * PATCH /api/v1/admin/commerce/products-commercial/{id}/deactivate
      */
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_UPDATE')")
     public ApiResponse<ProductCommercialResponse> deactivateProductForAdmin(
             @PathVariable UUID id
     ) {
@@ -170,6 +178,7 @@ public class AdminProductCommercialController {
      */
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('PRODUCT_COMMERCIAL_DELETE')")
     public void deleteProductForAdmin(
             @PathVariable UUID id
     ) {

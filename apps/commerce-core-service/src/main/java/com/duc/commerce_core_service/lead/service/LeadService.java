@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.lead.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
@@ -15,12 +16,15 @@ import com.duc.commerce_core_service.lead.enums.LeadStatus;
 import com.duc.commerce_core_service.lead.mapper.LeadMapper;
 import com.duc.commerce_core_service.lead.repository.LeadRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -30,12 +34,25 @@ public class LeadService {
     private final CustomerService customerService;
     private final LeadMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public LeadService(LeadRepository repository, CustomerService customerService, LeadMapper mapper, PaginationHelper paginationHelper) {
+    @Autowired
+    public LeadService(
+            LeadRepository repository,
+            CustomerService customerService,
+            LeadMapper mapper,
+            PaginationHelper paginationHelper,
+            AuditLogService auditLogService
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.customerService = customerService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
+    }
+
+    public LeadService(LeadRepository repository, CustomerService customerService, LeadMapper mapper, PaginationHelper paginationHelper) {
+        this(repository, customerService, mapper, paginationHelper, null);
     }
 
     @Transactional
@@ -119,16 +136,22 @@ public class LeadService {
     @Transactional
     public LeadResponse update(UUID id, UpdateLeadRequest request) {
         Lead lead = getById(id);
+        Map<String, Object> before = snapshot(lead);
         Customer customer = request.customerId() == null ? null : customerService.getById(request.customerId());
         mapper.updateEntity(lead, request, customer);
-        return mapper.toResponse(repository.save(lead));
+        Lead saved = repository.save(lead);
+        recordAudit("LEAD_UPDATED", "Lead", saved.getId(), before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
     public Lead updateStatus(UUID id, LeadStatus status) {
         Lead lead = getById(id);
+        Map<String, Object> before = snapshot(lead);
         transitionStatus(lead, status);
-        return repository.save(lead);
+        Lead saved = repository.save(lead);
+        recordAudit("LEAD_STATUS_UPDATED", "Lead", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -143,6 +166,24 @@ public class LeadService {
     private void transitionStatus(Lead lead, LeadStatus target) {
         lead.getStatus().ensureCanTransitionTo(target, "lead " + lead.getId());
         lead.setStatus(target);
+    }
+
+    private Map<String, Object> snapshot(Lead lead) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", lead.getId());
+        data.put("customerId", lead.getCustomer() == null ? null : lead.getCustomer().getId());
+        data.put("fullName", lead.getFullName());
+        data.put("phone", lead.getPhone());
+        data.put("email", lead.getEmail());
+        data.put("productCode", lead.getProductCode());
+        data.put("status", lead.getStatus());
+        return data;
+    }
+
+    private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {
+        if (auditLogService != null) {
+            auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
+        }
     }
 
 }

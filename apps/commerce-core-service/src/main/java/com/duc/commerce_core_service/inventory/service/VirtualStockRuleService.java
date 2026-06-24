@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.inventory.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.inventory.dto.request.CreateVirtualStockRuleRequest;
@@ -22,7 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -32,18 +35,28 @@ public class VirtualStockRuleService {
     private final SkuService skuService;
     private final VirtualStockRuleMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public VirtualStockRuleService(VirtualStockRuleRepository repository, SkuService skuService, VirtualStockRuleMapper mapper, PaginationHelper paginationHelper) {
+    public VirtualStockRuleService(
+            VirtualStockRuleRepository repository,
+            SkuService skuService,
+            VirtualStockRuleMapper mapper,
+            PaginationHelper paginationHelper,
+            AuditLogService auditLogService
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.skuService = skuService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
     public VirtualStockRuleResponse create(CreateVirtualStockRuleRequest request) {
         Sku sku = skuService.findActiveById(request.skuId());
-        return mapper.toResponse(repository.save(mapper.toEntity(request, sku)));
+        VirtualStockRule saved = repository.save(mapper.toEntity(request, sku));
+        auditLogService.recordAdminAction("VIRTUAL_STOCK_RULE_CREATED", "VirtualStockRule", saved.getId(), null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -106,9 +119,12 @@ public class VirtualStockRuleService {
     @Transactional
     public VirtualStockRuleResponse update(UUID id, UpdateVirtualStockRuleRequest request) {
         VirtualStockRule rule = findActiveById(id);
+        Map<String, Object> before = snapshot(rule);
         Sku sku = skuService.findActiveById(request.skuId());
         mapper.updateEntity(rule, request, sku);
-        return mapper.toResponse(repository.save(rule));
+        VirtualStockRule saved = repository.save(rule);
+        auditLogService.recordAdminAction("VIRTUAL_STOCK_RULE_UPDATED", "VirtualStockRule", saved.getId(), before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -126,8 +142,11 @@ public class VirtualStockRuleService {
     @Transactional
     public VirtualStockRule updateStatus(UUID id, VirtualStockRuleStatus status) {
         VirtualStockRule rule = findActiveById(id);
+        Map<String, Object> before = snapshot(rule);
         transitionStatus(rule, status);
-        return repository.save(rule);
+        VirtualStockRule saved = repository.save(rule);
+        auditLogService.recordAdminAction("VIRTUAL_STOCK_RULE_UPDATED", "VirtualStockRule", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -138,8 +157,25 @@ public class VirtualStockRuleService {
     @Transactional
     public void delete(UUID id) {
         VirtualStockRule rule = findActiveById(id);
+        Map<String, Object> before = snapshot(rule);
         rule.setDeletedAt(OffsetDateTime.now());
         repository.save(rule);
+        auditLogService.recordAdminAction("VIRTUAL_STOCK_RULE_DELETED", "VirtualStockRule", rule.getId(), before, snapshot(rule));
+    }
+
+    private Map<String, Object> snapshot(VirtualStockRule rule) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", rule.getId());
+        data.put("skuId", rule.getSku() == null ? null : rule.getSku().getId());
+        data.put("ruleName", rule.getRuleName());
+        data.put("safetyStock", rule.getSafetyStock());
+        data.put("campaignReservedStock", rule.getCampaignReservedStock());
+        data.put("maxSellableStock", rule.getMaxSellableStock());
+        data.put("startsAt", rule.getStartsAt());
+        data.put("endsAt", rule.getEndsAt());
+        data.put("status", rule.getStatus());
+        data.put("deletedAt", rule.getDeletedAt());
+        return data;
     }
 
     private VirtualStockRule findActiveById(UUID id) {

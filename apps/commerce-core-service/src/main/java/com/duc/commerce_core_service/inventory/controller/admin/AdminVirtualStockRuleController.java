@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,21 +33,25 @@ public class AdminVirtualStockRuleController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_CREATE')")
     public ApiResponse<VirtualStockRuleResponse> createVirtualStockRuleForAdmin(@Valid @RequestBody CreateVirtualStockRuleRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_READ')")
     public ApiResponse<VirtualStockRuleResponse> getVirtualStockRuleForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/sku/{skuId}")
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_READ')")
     public ApiResponse<List<VirtualStockRuleResponse>> listVirtualStockRulesBySkuForAdmin(@PathVariable UUID skuId) {
         return ApiResponse.success(service.listResponseBySku(skuId));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_READ')")
     public ApiResponse<PageResponse<VirtualStockRuleResponse>> searchVirtualStockRulesForAdmin(
             @RequestParam(required = false) UUID skuId,
             @RequestParam(required = false) String ruleName,
@@ -61,6 +66,7 @@ public class AdminVirtualStockRuleController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_UPDATE')")
     public ApiResponse<VirtualStockRuleResponse> updateVirtualStockRuleForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateVirtualStockRuleRequest request
@@ -69,6 +75,7 @@ public class AdminVirtualStockRuleController {
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_UPDATE')")
     public ApiResponse<VirtualStockRuleResponse> updateVirtualStockRuleStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateVirtualStockRuleStatusRequest request
@@ -78,6 +85,7 @@ public class AdminVirtualStockRuleController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('VIRTUAL_STOCK_RULE_DELETE')")
     public void deleteVirtualStockRuleForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }

@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,26 +33,31 @@ public class AdminCouponController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('COUPON_CREATE')")
     public ApiResponse<CouponResponse> createCouponForAdmin(@Valid @RequestBody CreateCouponRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('COUPON_READ')")
     public ApiResponse<CouponResponse> getCouponForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping("/code/{couponCode}")
+    @PreAuthorize("hasAuthority('COUPON_READ')")
     public ApiResponse<CouponResponse> getCouponByCodeForAdmin(@PathVariable String couponCode) {
         return ApiResponse.success(service.getResponseByCode(couponCode));
     }
 
     @GetMapping("/promotion/{promotionId}")
+    @PreAuthorize("hasAuthority('COUPON_READ')")
     public ApiResponse<List<CouponResponse>> listCouponsByPromotionForAdmin(@PathVariable UUID promotionId) {
         return ApiResponse.success(service.listResponseByPromotion(promotionId));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('COUPON_READ')")
     public ApiResponse<PageResponse<CouponResponse>> searchCouponsForAdmin(
             @RequestParam(required = false) UUID promotionId,
             @RequestParam(required = false) CouponStatus status,
@@ -63,11 +69,13 @@ public class AdminCouponController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('COUPON_UPDATE')")
     public ApiResponse<CouponResponse> updateCouponForAdmin(@PathVariable UUID id, @Valid @RequestBody UpdateCouponRequest request) {
         return ApiResponse.success(service.update(id, request));
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('COUPON_UPDATE')")
     public ApiResponse<CouponResponse> updateCouponStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateCouponStatusRequest request
@@ -76,12 +84,14 @@ public class AdminCouponController {
     }
 
     @PatchMapping("/{id}/used-count")
+    @PreAuthorize("hasAuthority('COUPON_UPDATE')")
     public ApiResponse<CouponResponse> increaseCouponUsedCountForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.increaseUsedCountResponse(id));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasAuthority('COUPON_DELETE')")
     public void deleteCouponForAdmin(@PathVariable UUID id) {
         service.delete(id);
     }

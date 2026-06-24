@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,16 +32,19 @@ public class AdminLeadController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('LEAD_UPDATE')")
     public ApiResponse<LeadResponse> createLeadForAdmin(@Valid @RequestBody CreateLeadRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('LEAD_READ')")
     public ApiResponse<LeadResponse> getLeadForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getResponseById(id));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('LEAD_READ')")
     public ApiResponse<PageResponse<LeadResponse>> searchLeadsForAdmin(
             @RequestParam(required = false) UUID customerId,
             @RequestParam(required = false) LeadStatus status,
@@ -57,11 +61,13 @@ public class AdminLeadController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('LEAD_UPDATE')")
     public ApiResponse<LeadResponse> updateLeadForAdmin(@PathVariable UUID id, @Valid @RequestBody UpdateLeadRequest request) {
         return ApiResponse.success(service.update(id, request));
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAuthority('LEAD_STATUS_UPDATE')")
     public ApiResponse<LeadResponse> updateLeadStatusForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody UpdateLeadStatusRequest request

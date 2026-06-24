@@ -19,6 +19,17 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
 
     Optional<Customer> findByEmailIgnoreCaseAndDeletedAtIsNull(String email);
 
+    @Query("""
+            SELECT c
+            FROM Customer c
+            WHERE c.deletedAt IS NULL
+              AND (
+                    LOWER(c.email) = LOWER(:identifier)
+                    OR c.phone = :identifier
+              )
+            """)
+    Optional<Customer> findByEmailOrPhoneForAuth(@Param("identifier") String identifier);
+
     boolean existsByPhoneAndDeletedAtIsNull(String phone);
 
     boolean existsByEmailIgnoreCaseAndDeletedAtIsNull(String email);

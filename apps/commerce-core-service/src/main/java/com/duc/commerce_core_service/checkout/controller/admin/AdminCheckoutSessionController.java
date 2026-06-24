@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,27 +32,32 @@ public class AdminCheckoutSessionController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> createCheckoutSessionForAdmin(@Valid @RequestBody CreateCheckoutSessionRequest request) {
         return ApiResponse.success(service.create(request));
     }
 
     @PostMapping("/prepare")
     @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> prepareCheckoutForAdmin(@Valid @RequestBody PrepareCheckoutRequest request) {
         return ApiResponse.success(service.prepareCheckout(request));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_READ')")
     public ApiResponse<CheckoutSessionResponse> getCheckoutSessionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.getCheckoutSessionResponseById(id));
     }
 
     @GetMapping("/code/{sessionCode}")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_READ')")
     public ApiResponse<CheckoutSessionResponse> getCheckoutSessionByCodeForAdmin(@PathVariable String sessionCode) {
         return ApiResponse.success(service.getCheckoutSessionResponseByCode(sessionCode));
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_READ')")
     public ApiResponse<PageResponse<CheckoutSessionResponse>> searchCheckoutSessionsForAdmin(
             @RequestParam(required = false) UUID cartId,
             @RequestParam(required = false) UUID customerId,
@@ -66,6 +72,7 @@ public class AdminCheckoutSessionController {
     }
 
     @PatchMapping("/{id}/reserve")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> reserveCheckoutSessionForAdmin(
             @PathVariable UUID id,
             @Valid @RequestBody ReserveCheckoutSessionRequest request
@@ -74,16 +81,19 @@ public class AdminCheckoutSessionController {
     }
 
     @PatchMapping("/{id}/complete")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> completeCheckoutSessionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.completeCheckoutSessionAndReturnResponse(id));
     }
 
     @PatchMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> cancelCheckoutSessionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.cancelCheckoutSessionAndReturnResponse(id));
     }
 
     @PatchMapping("/{id}/expire")
+    @PreAuthorize("hasAuthority('CHECKOUT_SESSION_UPDATE')")
     public ApiResponse<CheckoutSessionResponse> expireCheckoutSessionForAdmin(@PathVariable UUID id) {
         return ApiResponse.success(service.expireCheckoutSessionAndReturnResponse(id));
     }

@@ -11,6 +11,7 @@ public class AuditLogMapper {
     public AuditLog toEntity(CreateAuditLogRequest request) {
         AuditLog log = new AuditLog();
         log.setActorId(request.actorId());
+        log.setActorEmail(request.actorEmail());
         log.setActorType(request.actorType());
         log.setAction(request.action());
         log.setResourceType(request.resourceType());
@@ -26,6 +27,7 @@ public class AuditLogMapper {
         return new AuditLogResponse(
                 log.getId(),
                 log.getActorId(),
+                log.getActorEmail(),
                 log.getActorType(),
                 log.getAction(),
                 log.getResourceType(),

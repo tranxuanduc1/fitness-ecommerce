@@ -22,3 +22,9 @@ app:
     allowed-origins:
       - http://localhost:8000
       - http://localhost:5173
+  security:
+    jwt:
+      issuer: commerce-core-service
+      access-token-ttl: PT15M
+      refresh-token-ttl: P30D
+      secret: ${APP_JWT_SECRET:change-this-secret-in-production-change-this-secret}

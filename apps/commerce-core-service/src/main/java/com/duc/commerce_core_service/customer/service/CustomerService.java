@@ -5,6 +5,7 @@ import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.common.exception.UnauthorizedException;
 import com.duc.commerce_core_service.customer.dto.request.CreateCustomerRequest;
 import com.duc.commerce_core_service.customer.dto.request.CustomerSearchRequest;
 import com.duc.commerce_core_service.customer.dto.request.UpdateCustomerRequest;
@@ -14,6 +15,7 @@ import com.duc.commerce_core_service.customer.enums.CustomerStatus;
 import com.duc.commerce_core_service.customer.mapper.CustomerMapper;
 import com.duc.commerce_core_service.customer.repository.CustomerRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -29,11 +31,18 @@ public class CustomerService {
     private final CustomerRepository repository;
     private final CustomerMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final PasswordEncoder passwordEncoder;
 
-    public CustomerService(CustomerRepository repository, CustomerMapper mapper, PaginationHelper paginationHelper) {
+    public CustomerService(
+            CustomerRepository repository,
+            CustomerMapper mapper,
+            PaginationHelper paginationHelper,
+            PasswordEncoder passwordEncoder
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
@@ -55,6 +64,18 @@ public class CustomerService {
         customer.setPhone(phone);
         customer.setEmail(email);
         customer.setFullName(fullName);
+        customer.setStatus(CustomerStatus.ACTIVE);
+        return repository.save(customer);
+    }
+
+    @Transactional
+    public Customer register(String phone, String email, String fullName, String password) {
+        validateUniqueContact(phone, email, null);
+        Customer customer = new Customer();
+        customer.setPhone(phone);
+        customer.setEmail(email);
+        customer.setFullName(fullName);
+        customer.setPasswordHash(passwordEncoder.encode(password));
         customer.setStatus(CustomerStatus.ACTIVE);
         return repository.save(customer);
     }
@@ -100,6 +121,28 @@ public class CustomerService {
                         ErrorCode.CUSTOMER_NOT_FOUND,
                         "Customer not found with email: " + email
                 ));
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getActiveByIdentifierForAuth(String identifier) {
+        Customer customer = repository.findByEmailOrPhoneForAuth(identifier)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CUSTOMER_NOT_FOUND,
+                        "Customer not found: " + identifier
+                ));
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new UnauthorizedException(ErrorCode.UNAUTHORIZED, "Customer is not active");
+        }
+        return customer;
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getActiveByIdForAuth(UUID id) {
+        Customer customer = findActiveById(id);
+        if (customer.getStatus() != CustomerStatus.ACTIVE) {
+            throw new UnauthorizedException(ErrorCode.UNAUTHORIZED, "Customer is not active");
+        }
+        return customer;
     }
 
     @Transactional(readOnly = true)

@@ -9,6 +9,7 @@ import java.util.UUID;
 public record AuditLogResponse(
         UUID id,
         UUID actorId,
+        String actorEmail,
         AuditActorType actorType,
         String action,
         String resourceType,

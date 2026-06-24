@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.product.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -19,12 +20,15 @@ import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -34,6 +38,22 @@ public class SkuService {
     private final ProductCommercialRepository productRepository;
     private final SkuMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
+
+    @Autowired
+    public SkuService(
+            SkuRepository repository,
+            ProductCommercialRepository productRepository,
+            SkuMapper mapper,
+            PaginationHelper paginationHelper,
+            AuditLogService auditLogService
+    ) {
+        this.paginationHelper = paginationHelper;
+        this.repository = repository;
+        this.productRepository = productRepository;
+        this.mapper = mapper;
+        this.auditLogService = auditLogService;
+    }
 
     public SkuService(
             SkuRepository repository,
@@ -41,10 +61,7 @@ public class SkuService {
             SkuMapper mapper,
             PaginationHelper paginationHelper
     ) {
-        this.paginationHelper = paginationHelper;
-        this.repository = repository;
-        this.productRepository = productRepository;
-        this.mapper = mapper;
+        this(repository, productRepository, mapper, paginationHelper, null);
     }
 
     @Transactional
@@ -57,7 +74,9 @@ public class SkuService {
                         ErrorCode.PRODUCT_NOT_FOUND,
                         "Product not found with id: " + request.productId()
                 ));
-        return toResponse(repository.save(mapper.toEntity(request, product)));
+        Sku saved = repository.save(mapper.toEntity(request, product));
+        recordAudit("SKU_CREATED", "Sku", saved.getId(), null, snapshot(saved));
+        return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -123,8 +142,15 @@ public class SkuService {
     @Transactional
     public SkuResponse update(UUID id, UpdateSkuRequest request) {
         Sku sku = findActiveById(id);
+        Map<String, Object> before = snapshot(sku);
+        Map<String, Object> beforePrice = priceSnapshot(sku);
         mapper.updateEntity(sku, request);
-        return toResponse(repository.save(sku));
+        Sku saved = repository.save(sku);
+        recordAudit("SKU_UPDATED", "Sku", saved.getId(), before, snapshot(saved));
+        if (!beforePrice.equals(priceSnapshot(saved))) {
+            recordAudit("PRICE_UPDATED", "Sku", saved.getId(), beforePrice, priceSnapshot(saved));
+        }
+        return toResponse(saved);
     }
 
     @Transactional
@@ -135,16 +161,21 @@ public class SkuService {
     @Transactional
     public Sku updateStatus(UUID id, SkuStatus status) {
         Sku sku = findActiveById(id);
+        Map<String, Object> before = snapshot(sku);
         transitionStatus(sku, status);
-        return repository.save(sku);
+        Sku saved = repository.save(sku);
+        recordAudit("SKU_UPDATED", "Sku", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
     public void delete(UUID id) {
         Sku sku = findActiveById(id);
+        Map<String, Object> before = snapshot(sku);
         transitionStatus(sku, SkuStatus.DELETED);
         sku.setDeletedAt(OffsetDateTime.now());
         repository.save(sku);
+        recordAudit("SKU_DELETED", "Sku", sku.getId(), before, snapshot(sku));
     }
 
     public Sku findActiveById(UUID id) {
@@ -205,6 +236,37 @@ public class SkuService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private Map<String, Object> snapshot(Sku sku) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", sku.getId());
+        data.put("skuCode", sku.getSkuCode());
+        data.put("productId", sku.getProduct() == null ? null : sku.getProduct().getId());
+        data.put("name", sku.getName());
+        data.put("sellable", sku.getSellable());
+        data.put("status", sku.getStatus());
+        data.put("basePrice", sku.getBasePrice());
+        data.put("salePrice", sku.getSalePrice());
+        data.put("effectiveFrom", sku.getEffectiveFrom());
+        data.put("effectiveTo", sku.getEffectiveTo());
+        return data;
+    }
+
+    private Map<String, Object> priceSnapshot(Sku sku) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("basePrice", sku.getBasePrice());
+        data.put("salePrice", sku.getSalePrice());
+        data.put("effectiveFrom", sku.getEffectiveFrom());
+        data.put("effectiveTo", sku.getEffectiveTo());
+        data.put("currency", sku.getCurrency());
+        return data;
+    }
+
+    private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {
+        if (auditLogService != null) {
+            auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
+        }
     }
 
 }

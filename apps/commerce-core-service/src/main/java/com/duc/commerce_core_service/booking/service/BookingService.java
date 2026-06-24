@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.booking.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.booking.entity.Booking;
 import com.duc.commerce_core_service.booking.enums.BookingStatus;
 import com.duc.commerce_core_service.booking.dto.request.BookingSearchRequest;
@@ -15,6 +16,7 @@ import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.service.CustomerService;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -22,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -31,12 +35,25 @@ public class BookingService {
     private final CustomerService customerService;
     private final BookingMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public BookingService(BookingRepository repository, CustomerService customerService, BookingMapper mapper, PaginationHelper paginationHelper) {
+    @Autowired
+    public BookingService(
+            BookingRepository repository,
+            CustomerService customerService,
+            BookingMapper mapper,
+            PaginationHelper paginationHelper,
+            AuditLogService auditLogService
+    ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.customerService = customerService;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
+    }
+
+    public BookingService(BookingRepository repository, CustomerService customerService, BookingMapper mapper, PaginationHelper paginationHelper) {
+        this(repository, customerService, mapper, paginationHelper, null);
     }
 
     @Transactional
@@ -108,9 +125,12 @@ public class BookingService {
     @Transactional
     public BookingResponse update(UUID id, UpdateBookingRequest request) {
         Booking booking = getById(id);
+        Map<String, Object> before = snapshot(booking);
         Customer customer = request.customerId() == null ? null : customerService.getById(request.customerId());
         mapper.updateEntity(booking, request, customer);
-        return mapper.toResponse(repository.save(booking));
+        Booking saved = repository.save(booking);
+        recordAudit("BOOKING_UPDATED", "Booking", saved.getId(), before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -135,8 +155,11 @@ public class BookingService {
     @Transactional
     public Booking updateStatus(UUID id, BookingStatus status) {
         Booking booking = getById(id);
+        Map<String, Object> before = snapshot(booking);
         transitionStatus(booking, status);
-        return repository.save(booking);
+        Booking saved = repository.save(booking);
+        recordAudit("BOOKING_STATUS_UPDATED", "Booking", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     private void transitionStatus(Booking booking, BookingStatus target) {
@@ -146,6 +169,25 @@ public class BookingService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private Map<String, Object> snapshot(Booking booking) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", booking.getId());
+        data.put("customerId", booking.getCustomer() == null ? null : booking.getCustomer().getId());
+        data.put("fullName", booking.getFullName());
+        data.put("phone", booking.getPhone());
+        data.put("email", booking.getEmail());
+        data.put("showroomCode", booking.getShowroomCode());
+        data.put("preferredTime", booking.getPreferredTime());
+        data.put("status", booking.getStatus());
+        return data;
+    }
+
+    private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {
+        if (auditLogService != null) {
+            auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
+        }
     }
 
 }

@@ -10,12 +10,15 @@ import com.duc.commerce_core_service.product.dto.response.ProductListResponse;
 import com.duc.commerce_core_service.product.enums.ProductCommercialSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.service.ProductCommercialService;
+import com.duc.commerce_core_service.auth.service.JwtService;
+import com.duc.commerce_core_service.auth.security.SecurityConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
@@ -33,10 +36,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AdminProductCommercialController.class)
+@Import(SecurityConfig.class)
 class ProductCommercialControllerTest {
 
     private static final String BASE_URL = "/api/v1/admin/commerce/products-commercial";
@@ -50,6 +55,9 @@ class ProductCommercialControllerTest {
     @MockBean
     private ProductCommercialService service;
 
+    @MockBean
+    private JwtService jwtService;
+
     @Test
     void createReturnsCreatedProduct() throws Exception {
         CreateProductCommercialRequest request = new CreateProductCommercialRequest(
@@ -61,6 +69,7 @@ class ProductCommercialControllerTest {
         when(service.create(request)).thenReturn(response);
 
         mockMvc.perform(post(BASE_URL)
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -78,6 +87,7 @@ class ProductCommercialControllerTest {
         );
 
         mockMvc.perform(post(BASE_URL)
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -97,6 +107,7 @@ class ProductCommercialControllerTest {
 
         UUID categoryId = UUID.randomUUID();
         mockMvc.perform(get(BASE_URL)
+                        .with(admin())
                         .param("keyword", "KS")
                         .param("brand", "Kingsport")
                         .param("categoryId", categoryId.toString())
@@ -125,6 +136,7 @@ class ProductCommercialControllerTest {
     @Test
     void searchReturnsValidationErrorForInvalidPageSize() throws Exception {
         mockMvc.perform(get(BASE_URL)
+                        .with(admin())
                         .param("page", "0")
                         .param("page_size", "101"))
                 .andExpect(status().isBadRequest())
@@ -137,7 +149,7 @@ class ProductCommercialControllerTest {
         ProductDetailResponse response = detailResponse("KS-GM-G99", ProductCommercialStatus.ACTIVE);
         when(service.getDetailById(response.id())).thenReturn(response);
 
-        mockMvc.perform(get(BASE_URL + "/{id}", response.id()))
+        mockMvc.perform(get(BASE_URL + "/{id}", response.id()).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(response.id().toString()))
                 .andExpect(jsonPath("$.data.productCode").value("KS-GM-G99"))
@@ -149,7 +161,7 @@ class ProductCommercialControllerTest {
         ProductCommercialResponse response = response("KS-GM-G99", ProductCommercialStatus.ACTIVE);
         when(service.getByProductCode("KS-GM-G99")).thenReturn(response);
 
-        mockMvc.perform(get(BASE_URL + "/code/{productCode}", "KS-GM-G99"))
+        mockMvc.perform(get(BASE_URL + "/code/{productCode}", "KS-GM-G99").with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.productCode").value("KS-GM-G99"));
     }
@@ -165,6 +177,7 @@ class ProductCommercialControllerTest {
         when(service.update(id, request)).thenReturn(response);
 
         mockMvc.perform(patch(BASE_URL + "/{id}", id)
+                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -177,11 +190,11 @@ class ProductCommercialControllerTest {
         when(service.activate(id)).thenReturn(response("KS-GM-G99", ProductCommercialStatus.ACTIVE));
         when(service.deactivate(id)).thenReturn(response("KS-GM-G99", ProductCommercialStatus.INACTIVE));
 
-        mockMvc.perform(patch(BASE_URL + "/{id}/activate", id))
+        mockMvc.perform(patch(BASE_URL + "/{id}/activate", id).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
 
-        mockMvc.perform(patch(BASE_URL + "/{id}/deactivate", id))
+        mockMvc.perform(patch(BASE_URL + "/{id}/deactivate", id).with(admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("INACTIVE"));
     }
@@ -190,7 +203,7 @@ class ProductCommercialControllerTest {
     void deleteReturnsNoContent() throws Exception {
         UUID id = UUID.randomUUID();
 
-        mockMvc.perform(delete(BASE_URL + "/{id}", id))
+        mockMvc.perform(delete(BASE_URL + "/{id}", id).with(admin()))
                 .andExpect(status().isNoContent());
 
         verify(service).delete(id);
@@ -207,6 +220,15 @@ class ProductCommercialControllerTest {
                 null,
                 OffsetDateTime.now(),
                 OffsetDateTime.now()
+        );
+    }
+
+    private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.UserRequestPostProcessor admin() {
+        return user("admin@example.com").authorities(
+                () -> "PRODUCT_COMMERCIAL_CREATE",
+                () -> "PRODUCT_COMMERCIAL_READ",
+                () -> "PRODUCT_COMMERCIAL_UPDATE",
+                () -> "PRODUCT_COMMERCIAL_DELETE"
         );
     }
 

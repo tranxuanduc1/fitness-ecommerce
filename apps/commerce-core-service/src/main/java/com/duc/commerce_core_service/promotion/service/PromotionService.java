@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.promotion.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -23,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -31,11 +34,13 @@ public class PromotionService {
     private final PromotionRepository repository;
     private final PromotionMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper) {
+    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper, AuditLogService auditLogService) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -43,7 +48,9 @@ public class PromotionService {
         if (repository.existsByPromotionCodeAndDeletedAtIsNull(request.promotionCode())) {
             throw new BusinessException(ErrorCode.PROMOTION_ALREADY_EXISTS, "Promotion code already exists: " + request.promotionCode());
         }
-        return mapper.toResponse(repository.save(mapper.toEntity(request)));
+        Promotion saved = repository.save(mapper.toEntity(request));
+        auditLogService.recordAdminAction("PROMOTION_CREATED", "Promotion", saved.getId(), null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -115,15 +122,21 @@ public class PromotionService {
     @Transactional
     public PromotionResponse update(UUID id, UpdatePromotionRequest request) {
         Promotion promotion = findActiveById(id);
+        Map<String, Object> before = snapshot(promotion);
         mapper.updateEntity(promotion, request);
-        return mapper.toResponse(repository.save(promotion));
+        Promotion saved = repository.save(promotion);
+        auditLogService.recordAdminAction("PROMOTION_UPDATED", "Promotion", saved.getId(), before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
     public Promotion updateStatus(UUID id, PromotionStatus status) {
         Promotion promotion = findActiveById(id);
+        Map<String, Object> before = snapshot(promotion);
         transitionStatus(promotion, status);
-        return repository.save(promotion);
+        Promotion saved = repository.save(promotion);
+        auditLogService.recordAdminAction("PROMOTION_UPDATED", "Promotion", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -134,8 +147,10 @@ public class PromotionService {
     @Transactional
     public void delete(UUID id) {
         Promotion promotion = findActiveById(id);
+        Map<String, Object> before = snapshot(promotion);
         promotion.setDeletedAt(OffsetDateTime.now());
         repository.save(promotion);
+        auditLogService.recordAdminAction("PROMOTION_DELETED", "Promotion", promotion.getId(), before, snapshot(promotion));
     }
 
     Promotion findActiveById(UUID id) {
@@ -153,6 +168,22 @@ public class PromotionService {
     private void transitionStatus(Promotion promotion, PromotionStatus target) {
         promotion.getStatus().ensureCanTransitionTo(target, "promotion " + promotion.getId());
         promotion.setStatus(target);
+    }
+
+    private Map<String, Object> snapshot(Promotion promotion) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", promotion.getId());
+        data.put("promotionCode", promotion.getPromotionCode());
+        data.put("name", promotion.getName());
+        data.put("status", promotion.getStatus());
+        data.put("discountType", promotion.getDiscountType());
+        data.put("discountValue", promotion.getDiscountValue());
+        data.put("maxDiscountAmount", promotion.getMaxDiscountAmount());
+        data.put("minOrderAmount", promotion.getMinOrderAmount());
+        data.put("startsAt", promotion.getStartsAt());
+        data.put("endsAt", promotion.getEndsAt());
+        data.put("deletedAt", promotion.getDeletedAt());
+        return data;
     }
 
 }

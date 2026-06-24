@@ -1,5 +1,6 @@
 package com.duc.commerce_core_service.promotion.service;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -23,6 +24,7 @@ import com.duc.commerce_core_service.promotion.repository.CouponRepository;
 import com.duc.commerce_core_service.promotion.repository.CouponUsageRepository;
 import com.duc.commerce_core_service.promotion.repository.PromotionTargetRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -32,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -46,6 +50,26 @@ public class CouponService {
     private final PromotionService promotionService;
     private final CouponMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
+
+    @Autowired
+    public CouponService(
+            CouponRepository repository,
+            CouponUsageRepository usageRepository,
+            PromotionTargetRepository targetRepository,
+            PromotionService promotionService,
+            CouponMapper mapper,
+            PaginationHelper paginationHelper,
+            AuditLogService auditLogService
+    ) {
+        this.paginationHelper = paginationHelper;
+        this.repository = repository;
+        this.usageRepository = usageRepository;
+        this.targetRepository = targetRepository;
+        this.promotionService = promotionService;
+        this.mapper = mapper;
+        this.auditLogService = auditLogService;
+    }
 
     public CouponService(
             CouponRepository repository,
@@ -55,12 +79,7 @@ public class CouponService {
             CouponMapper mapper,
             PaginationHelper paginationHelper
     ) {
-        this.paginationHelper = paginationHelper;
-        this.repository = repository;
-        this.usageRepository = usageRepository;
-        this.targetRepository = targetRepository;
-        this.promotionService = promotionService;
-        this.mapper = mapper;
+        this(repository, usageRepository, targetRepository, promotionService, mapper, paginationHelper, null);
     }
 
     @Transactional
@@ -69,7 +88,9 @@ public class CouponService {
             throw new BusinessException(ErrorCode.COUPON_ALREADY_EXISTS, "Coupon code already exists: " + request.couponCode());
         }
         Promotion promotion = request.promotionId() == null ? null : promotionService.findActiveById(request.promotionId());
-        return mapper.toResponse(repository.save(mapper.toEntity(request, promotion)));
+        Coupon saved = repository.save(mapper.toEntity(request, promotion));
+        recordAudit("COUPON_CREATED", "Coupon", saved.getId(), null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -146,9 +167,12 @@ public class CouponService {
     @Transactional
     public CouponResponse update(UUID id, UpdateCouponRequest request) {
         Coupon coupon = findActiveById(id);
+        Map<String, Object> before = snapshot(coupon);
         Promotion promotion = request.promotionId() == null ? null : promotionService.findActiveById(request.promotionId());
         mapper.updateEntity(coupon, request, promotion);
-        return mapper.toResponse(repository.save(coupon));
+        Coupon saved = repository.save(coupon);
+        recordAudit("COUPON_UPDATED", "Coupon", saved.getId(), before, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -288,11 +312,14 @@ public class CouponService {
     @Transactional
     public Coupon increaseUsedCount(UUID id) {
         Coupon coupon = findActiveById(id);
+        Map<String, Object> before = snapshot(coupon);
         coupon.setUsedCount(coupon.getUsedCount() + 1);
         if (coupon.getTotalQuota() != null && coupon.getUsedCount() >= coupon.getTotalQuota()) {
             transitionStatus(coupon, CouponStatus.EXHAUSTED);
         }
-        return repository.save(coupon);
+        Coupon saved = repository.save(coupon);
+        recordAudit("COUPON_UPDATED", "Coupon", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -303,8 +330,11 @@ public class CouponService {
     @Transactional
     public Coupon updateStatus(UUID id, CouponStatus status) {
         Coupon coupon = findActiveById(id);
+        Map<String, Object> before = snapshot(coupon);
         transitionStatus(coupon, status);
-        return repository.save(coupon);
+        Coupon saved = repository.save(coupon);
+        recordAudit("COUPON_UPDATED", "Coupon", saved.getId(), before, snapshot(saved));
+        return saved;
     }
 
     @Transactional
@@ -315,8 +345,31 @@ public class CouponService {
     @Transactional
     public void delete(UUID id) {
         Coupon coupon = findActiveById(id);
+        Map<String, Object> before = snapshot(coupon);
         coupon.setDeletedAt(OffsetDateTime.now());
         repository.save(coupon);
+        recordAudit("COUPON_DELETED", "Coupon", coupon.getId(), before, snapshot(coupon));
+    }
+
+    private Map<String, Object> snapshot(Coupon coupon) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", coupon.getId());
+        data.put("couponCode", coupon.getCouponCode());
+        data.put("promotionId", coupon.getPromotion() == null ? null : coupon.getPromotion().getId());
+        data.put("totalQuota", coupon.getTotalQuota());
+        data.put("usedCount", coupon.getUsedCount());
+        data.put("perCustomerLimit", coupon.getPerCustomerLimit());
+        data.put("startsAt", coupon.getStartsAt());
+        data.put("endsAt", coupon.getEndsAt());
+        data.put("status", coupon.getStatus());
+        data.put("deletedAt", coupon.getDeletedAt());
+        return data;
+    }
+
+    private void recordAudit(String action, String resourceType, UUID resourceId, Object before, Object after) {
+        if (auditLogService != null) {
+            auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
+        }
     }
 
     Coupon findActiveById(UUID id) {

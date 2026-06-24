@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.rbac.service;
 
 import static com.duc.commerce_core_service.common.util.SearchUtils.normalize;
 
+import com.duc.commerce_core_service.audit.service.AuditLogService;
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
@@ -19,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -27,11 +30,13 @@ public class PermissionService {
     private final PermissionRepository repository;
     private final PermissionMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final AuditLogService auditLogService;
 
-    public PermissionService(PermissionRepository repository, PermissionMapper mapper, PaginationHelper paginationHelper) {
+    public PermissionService(PermissionRepository repository, PermissionMapper mapper, PaginationHelper paginationHelper, AuditLogService auditLogService) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -40,7 +45,9 @@ public class PermissionService {
             throw new BusinessException(ErrorCode.PERMISSION_ALREADY_EXISTS, "Permission code already exists: " + request.permissionCode());
         }
 
-        return mapper.toResponse(repository.save(mapper.toEntity(request)));
+        Permission saved = repository.save(mapper.toEntity(request));
+        auditLogService.recordAdminAction("PERMISSION_CREATED", "Permission", saved.getId(), null, snapshot(saved));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
@@ -94,8 +101,10 @@ public class PermissionService {
     @Transactional
     public void delete(UUID id) {
         Permission permission = findActiveById(id);
+        Map<String, Object> before = snapshot(permission);
         permission.setDeletedAt(OffsetDateTime.now());
         repository.save(permission);
+        auditLogService.recordAdminAction("PERMISSION_DELETED", "Permission", permission.getId(), before, snapshot(permission));
     }
 
     Permission findActiveById(UUID id) {
@@ -108,6 +117,16 @@ public class PermissionService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private Map<String, Object> snapshot(Permission permission) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", permission.getId());
+        data.put("permissionCode", permission.getPermissionCode());
+        data.put("name", permission.getName());
+        data.put("description", permission.getDescription());
+        data.put("deletedAt", permission.getDeletedAt());
+        return data;
     }
 
 }

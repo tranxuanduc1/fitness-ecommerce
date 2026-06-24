@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public record CreateAuditLogRequest(
         UUID actorId,
+        String actorEmail,
 
         @NotNull(message = "Actor type is required")
         AuditActorType actorType,

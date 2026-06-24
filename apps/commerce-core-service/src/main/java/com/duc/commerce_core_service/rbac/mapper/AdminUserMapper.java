@@ -23,7 +23,6 @@ public class AdminUserMapper {
         AdminUser user = new AdminUser();
         user.setEmail(request.email());
         user.setFullName(request.fullName());
-        user.setPasswordHash(request.passwordHash());
         user.setStatus(AdminUserStatus.ACTIVE);
         if (roles != null) {
             user.getRoles().addAll(roles);

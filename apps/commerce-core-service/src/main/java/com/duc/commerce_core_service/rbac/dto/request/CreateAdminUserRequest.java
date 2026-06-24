@@ -14,8 +14,8 @@ public record CreateAdminUserRequest(
         @NotBlank(message = "Full name is required")
         String fullName,
 
-        @NotBlank(message = "Password hash is required")
-        String passwordHash,
+        @NotBlank(message = "Password is required")
+        String password,
 
         Set<UUID> roleIds
 ) {
