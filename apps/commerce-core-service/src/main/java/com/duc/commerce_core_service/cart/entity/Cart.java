@@ -20,8 +20,8 @@ import java.time.OffsetDateTime;
 @Table(name = "carts")
 public class Cart extends BaseEntity {
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "customer_id", unique = true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id")
     private Customer customer;
 
     @Column(name = "guest_token")
@@ -51,5 +51,13 @@ public class Cart extends BaseEntity {
 
     @Column(name = "expires_at")
     private OffsetDateTime expiresAt;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
+    public void touch() {
+        setUpdatedAt(OffsetDateTime.now());
+    }
 
 }

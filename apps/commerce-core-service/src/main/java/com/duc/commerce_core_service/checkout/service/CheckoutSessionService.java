@@ -21,6 +21,7 @@ import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.customer.entity.Customer;
 import com.duc.commerce_core_service.customer.service.CustomerService;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import com.duc.commerce_core_service.inventory.repository.InventorySnapshotRepository;
 import com.duc.commerce_core_service.inventory.service.AvailabilityService;
 import com.duc.commerce_core_service.inventory.service.StockReservationService;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,6 +45,7 @@ public class CheckoutSessionService {
     private final CartService cartService;
     private final CustomerService customerService;
     private final AvailabilityService availabilityService;
+    private final InventorySnapshotRepository inventorySnapshotRepository;
     private final StockReservationService stockReservationService;
     private final CheckoutSessionMapper mapper;
     private final PaginationHelper paginationHelper;
@@ -54,6 +57,7 @@ public class CheckoutSessionService {
             CartService cartService,
             CustomerService customerService,
             AvailabilityService availabilityService,
+            InventorySnapshotRepository inventorySnapshotRepository,
             StockReservationService stockReservationService,
             CheckoutSessionMapper mapper,
             PaginationHelper paginationHelper,
@@ -65,6 +69,7 @@ public class CheckoutSessionService {
         this.cartService = cartService;
         this.customerService = customerService;
         this.availabilityService = availabilityService;
+        this.inventorySnapshotRepository = inventorySnapshotRepository;
         this.stockReservationService = stockReservationService;
         this.mapper = mapper;
         this.eventPublisher = eventPublisher;
@@ -105,7 +110,12 @@ public class CheckoutSessionService {
             throw new BusinessException(ErrorCode.INVALID_CART, "Cart is empty: " + cart.getId());
         }
 
+        items = items.stream()
+                .sorted(Comparator.comparing(item -> item.getSku().getId()))
+                .toList();
+
         for (CartItem item : items) {
+            inventorySnapshotRepository.findBySkuIdForUpdate(item.getSku().getId());
             availabilityService.ensureAvailable(item.getSku().getId(), item.getQuantity());
         }
 
@@ -123,6 +133,7 @@ public class CheckoutSessionService {
         List<CheckoutSessionItem> sessionItems = createSessionItems(session, items);
         itemRepository.saveAll(sessionItems);
         stockReservationService.reserveForCheckout(session, items, expiresAt);
+        cart.touch();
         eventPublisher.publishEvent(new CheckoutPreparedEvent(session.getId(), cart.getId()));
         return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
     }

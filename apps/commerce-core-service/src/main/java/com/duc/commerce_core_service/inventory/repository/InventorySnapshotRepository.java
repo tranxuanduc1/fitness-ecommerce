@@ -2,9 +2,13 @@ package com.duc.commerce_core_service.inventory.repository;
 
 import com.duc.commerce_core_service.inventory.entity.InventorySnapshot;
 import com.duc.commerce_core_service.inventory.enums.InventorySource;
+
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -44,4 +48,13 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
             @Param("source") InventorySource source,
             Pageable pageable
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT i
+            FROM InventorySnapshot i
+            WHERE i.sku.id = :skuId
+            ORDER BY i.syncedAt DESC, i.createdAt DESC
+            """)
+    List<InventorySnapshot> findBySkuIdForUpdate(@Param("skuId") UUID skuId);
 }
