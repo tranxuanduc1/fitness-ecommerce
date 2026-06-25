@@ -8,11 +8,13 @@ import com.duc.commerce_core_service.checkout.dto.request.CreateCheckoutSessionR
 import com.duc.commerce_core_service.checkout.dto.request.PrepareCheckoutRequest;
 import com.duc.commerce_core_service.checkout.dto.request.ReserveCheckoutSessionRequest;
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionResponse;
+import com.duc.commerce_core_service.checkout.entity.CheckoutPrepareRequest;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSessionItem;
 import com.duc.commerce_core_service.checkout.enums.CheckoutSessionStatus;
 import com.duc.commerce_core_service.checkout.event.CheckoutPreparedEvent;
 import com.duc.commerce_core_service.checkout.mapper.CheckoutSessionMapper;
+import com.duc.commerce_core_service.checkout.repository.CheckoutPrepareRequestRepository;
 import com.duc.commerce_core_service.checkout.repository.CheckoutSessionItemRepository;
 import com.duc.commerce_core_service.checkout.repository.CheckoutSessionRepository;
 import com.duc.commerce_core_service.common.exception.BusinessException;
@@ -32,15 +34,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
 public class CheckoutSessionService {
 
+    private static final Collection<CheckoutSessionStatus> ACTIVE_STATUSES =
+            List.of(CheckoutSessionStatus.PREPARED, CheckoutSessionStatus.RESERVED);
+
     private final CheckoutSessionRepository repository;
+    private final CheckoutPrepareRequestRepository prepareRequestRepository;
     private final CheckoutSessionItemRepository itemRepository;
     private final CartService cartService;
     private final CustomerService customerService;
@@ -53,6 +65,7 @@ public class CheckoutSessionService {
 
     public CheckoutSessionService(
             CheckoutSessionRepository repository,
+            CheckoutPrepareRequestRepository prepareRequestRepository,
             CheckoutSessionItemRepository itemRepository,
             CartService cartService,
             CustomerService customerService,
@@ -65,6 +78,7 @@ public class CheckoutSessionService {
     ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
+        this.prepareRequestRepository = prepareRequestRepository;
         this.itemRepository = itemRepository;
         this.cartService = cartService;
         this.customerService = customerService;
@@ -83,7 +97,25 @@ public class CheckoutSessionService {
 
     @Transactional
     public CheckoutSession create(UUID cartId, UUID customerId, BigDecimal shippingFee, BigDecimal installFee, OffsetDateTime expiresAt) {
-        Cart cart = cartService.findActiveCart(cartId);
+        Cart cart = cartService.findActiveCartForUpdate(cartId);
+        expireElapsedActiveSession(cart.getId(), OffsetDateTime.now());
+        repository.findFirstByCartIdAndStatusInOrderByCreatedAtDesc(cart.getId(), ACTIVE_STATUSES)
+                .ifPresent(session -> {
+                    throw new BusinessException(
+                            ErrorCode.ACTIVE_CHECKOUT_SESSION_EXISTS,
+                            "Active checkout session already exists for cart: " + cart.getId()
+                    );
+                });
+        return createSession(cart, customerId, shippingFee, installFee, expiresAt);
+    }
+
+    private CheckoutSession createSession(
+            Cart cart,
+            UUID customerId,
+            BigDecimal shippingFee,
+            BigDecimal installFee,
+            OffsetDateTime expiresAt
+    ) {
         Customer customer = customerId == null ? cart.getCustomer() : customerService.getById(customerId);
         String sessionCode = generateSessionCode();
 
@@ -104,6 +136,35 @@ public class CheckoutSessionService {
 
     @Transactional
     public CheckoutSessionResponse prepareCheckout(PrepareCheckoutRequest request) {
+        String requestHash = hashRequest(request);
+        int claimed = prepareRequestRepository.claim(request.idempotencyKey(), requestHash);
+        CheckoutPrepareRequest prepareRequest = prepareRequestRepository.findById(request.idempotencyKey())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Failed to load claimed idempotency key: " + request.idempotencyKey()
+                ));
+
+        if (claimed == 0) {
+            return resolveExistingPrepareRequest(prepareRequest, requestHash);
+        }
+
+        Cart lockedCart = cartService.findActiveCartForUpdate(request.cartId());
+        OffsetDateTime now = OffsetDateTime.now();
+        CheckoutSession activeSession = expireElapsedActiveSession(lockedCart.getId(), now);
+        List<CartItem> currentItems = cartService.listItems(lockedCart.getId()).stream()
+                .sorted(Comparator.comparing(item -> item.getSku().getId()))
+                .toList();
+
+        if (activeSession != null) {
+            if (!isCompatible(activeSession, lockedCart, currentItems, request)) {
+                throw new BusinessException(
+                        ErrorCode.ACTIVE_CHECKOUT_SESSION_EXISTS,
+                        "An incompatible active checkout session already exists for cart: " + lockedCart.getId()
+                );
+            }
+            attachPrepareRequest(prepareRequest, activeSession);
+            return toResponse(activeSession);
+        }
+
         Cart cart = cartService.validateAndRefreshCart(request.cartId());
         List<CartItem> items = cartService.listItems(cart.getId());
         if (items.isEmpty()) {
@@ -120,8 +181,8 @@ public class CheckoutSessionService {
         }
 
         OffsetDateTime expiresAt = request.expiresAt() == null ? OffsetDateTime.now().plusMinutes(15) : request.expiresAt();
-        CheckoutSession session = create(
-                cart.getId(),
+        CheckoutSession session = createSession(
+                cart,
                 request.customerId(),
                 request.shippingFee(),
                 request.installFee(),
@@ -133,9 +194,10 @@ public class CheckoutSessionService {
         List<CheckoutSessionItem> sessionItems = createSessionItems(session, items);
         itemRepository.saveAll(sessionItems);
         stockReservationService.reserveForCheckout(session, items, expiresAt);
+        attachPrepareRequest(prepareRequest, session);
         cart.touch();
         eventPublisher.publishEvent(new CheckoutPreparedEvent(session.getId(), cart.getId()));
-        return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
+        return toResponse(session);
     }
 
     @Transactional(readOnly = true)
@@ -293,6 +355,135 @@ public class CheckoutSessionService {
                         ErrorCode.CHECKOUT_SESSION_NOT_FOUND,
                         "Checkout session not found with id: " + id
                 ));
+    }
+
+    private CheckoutSessionResponse resolveExistingPrepareRequest(
+            CheckoutPrepareRequest prepareRequest,
+            String requestHash
+    ) {
+        if (!prepareRequest.getRequestHash().equals(requestHash)) {
+            throw new BusinessException(
+                    ErrorCode.IDEMPOTENCY_KEY_REUSED,
+                    "Idempotency key was already used with a different request"
+            );
+        }
+        CheckoutSession session = prepareRequest.getCheckoutSession();
+        if (session == null) {
+            throw new IllegalStateException(
+                    "Idempotency key is not linked to a checkout session: " + prepareRequest.getIdempotencyKey()
+            );
+        }
+        return toResponse(session);
+    }
+
+    private CheckoutSession expireElapsedActiveSession(UUID cartId, OffsetDateTime now) {
+        CheckoutSession session = repository
+                .findFirstByCartIdAndStatusInOrderByCreatedAtDesc(cartId, ACTIVE_STATUSES)
+                .orElse(null);
+        if (session == null) {
+            return null;
+        }
+
+        OffsetDateTime deadline = session.getReservedUntil() == null
+                ? session.getExpiresAt()
+                : session.getReservedUntil();
+        if (deadline == null || deadline.isAfter(now)) {
+            return session;
+        }
+
+        transitionStatus(session, CheckoutSessionStatus.EXPIRED);
+        repository.save(session);
+        stockReservationService.expireByCheckoutSession(session.getId());
+        return null;
+    }
+
+    private boolean isCompatible(
+            CheckoutSession session,
+            Cart cart,
+            List<CartItem> cartItems,
+            PrepareCheckoutRequest request
+    ) {
+        UUID expectedCustomerId = request.customerId() != null
+                ? request.customerId()
+                : cart.getCustomer() == null ? null : cart.getCustomer().getId();
+        UUID sessionCustomerId = session.getCustomer() == null ? null : session.getCustomer().getId();
+        if (!Objects.equals(expectedCustomerId, sessionCustomerId)
+                || !sameAmount(defaultZero(request.shippingFee()), session.getShippingFee())
+                || !sameAmount(defaultZero(request.installFee()), session.getInstallFee())
+                || !sameAmount(cart.getSubtotalAmount(), session.getSubtotalAmount())
+                || !sameAmount(cart.getTotalDiscountAmount(), session.getDiscountAmount())
+                || !sameAmount(
+                        cart.getTotalAmount()
+                                .add(defaultZero(request.shippingFee()))
+                                .add(defaultZero(request.installFee())),
+                        session.getTotalAmount()
+                )
+                || !Objects.equals(cart.getCouponCode(), session.getCouponCode())) {
+            return false;
+        }
+
+        if (request.expiresAt() != null
+                && (session.getExpiresAt() == null
+                || !request.expiresAt().toInstant().equals(session.getExpiresAt().toInstant()))) {
+            return false;
+        }
+
+        List<CheckoutSessionItem> sessionItems = itemRepository.findByCheckoutSessionId(session.getId()).stream()
+                .sorted(Comparator.comparing(item -> item.getSku().getId()))
+                .toList();
+        if (cartItems.size() != sessionItems.size()) {
+            return false;
+        }
+
+        for (int index = 0; index < cartItems.size(); index++) {
+            CartItem cartItem = cartItems.get(index);
+            CheckoutSessionItem sessionItem = sessionItems.get(index);
+            if (!cartItem.getSku().getId().equals(sessionItem.getSku().getId())
+                    || !Objects.equals(cartItem.getQuantity(), sessionItem.getQuantity())
+                    || !sameAmount(cartItem.getUnitPrice(), sessionItem.getUnitPrice())
+                    || !sameAmount(cartItem.getLineTotal(), sessionItem.getLineTotal())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void attachPrepareRequest(CheckoutPrepareRequest prepareRequest, CheckoutSession session) {
+        prepareRequest.setCheckoutSession(session);
+        prepareRequestRepository.save(prepareRequest);
+    }
+
+    private CheckoutSessionResponse toResponse(CheckoutSession session) {
+        return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
+    }
+
+    private String hashRequest(PrepareCheckoutRequest request) {
+        String canonicalRequest = String.join("|",
+                request.cartId().toString(),
+                request.customerId() == null ? "" : request.customerId().toString(),
+                canonicalAmount(request.shippingFee()),
+                canonicalAmount(request.installFee()),
+                request.expiresAt() == null ? "" : request.expiresAt().toInstant().toString()
+        );
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(canonicalRequest.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+
+    private String canonicalAmount(BigDecimal amount) {
+        return defaultZero(amount).stripTrailingZeros().toPlainString();
+    }
+
+    private BigDecimal defaultZero(BigDecimal amount) {
+        return amount == null ? BigDecimal.ZERO : amount;
+    }
+
+    private boolean sameAmount(BigDecimal first, BigDecimal second) {
+        return first != null && second != null && first.compareTo(second) == 0;
     }
 
     private String generateSessionCode() {

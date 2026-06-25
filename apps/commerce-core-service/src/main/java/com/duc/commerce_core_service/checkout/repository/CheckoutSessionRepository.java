@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,6 +23,11 @@ public interface CheckoutSessionRepository extends JpaRepository<CheckoutSession
     Page<CheckoutSession> findByCustomerId(UUID customerId, Pageable pageable);
 
     Page<CheckoutSession> findByStatus(CheckoutSessionStatus status, Pageable pageable);
+
+    Optional<CheckoutSession> findFirstByCartIdAndStatusInOrderByCreatedAtDesc(
+            UUID cartId,
+            Collection<CheckoutSessionStatus> statuses
+    );
 
     @Query("""
             SELECT s

@@ -483,6 +483,19 @@ public class CartService {
         return cart;
     }
 
+    @Transactional
+    public Cart findActiveCartForUpdate(UUID id) {
+        Cart cart = cartRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCode.CART_NOT_FOUND,
+                        "Cart not found with id: " + id
+                ));
+        if (cart.getStatus() != CartStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.INVALID_CART, "Cart is not active: " + id);
+        }
+        return cart;
+    }
+
     private Cart recalculateTotals(UUID cartId) {
         Cart cart = findById(cartId);
         List<CartItem> items = cartItemRepository.findByCartId(cartId);
