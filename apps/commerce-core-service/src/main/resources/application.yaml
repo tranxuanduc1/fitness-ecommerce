@@ -10,6 +10,12 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+    virtual-host: ${SPRING_RABBITMQ_VHOST:/}
 
 server:
   port: ${SERVER_PORT:8081}
@@ -28,3 +34,9 @@ app:
       access-token-ttl: PT15M
       refresh-token-ttl: P30D
       secret: ${APP_JWT_SECRET:change-this-secret-in-production-change-this-secret}
+  messaging:
+    rabbitmq:
+      enabled: ${APP_RABBITMQ_EVENTS_ENABLED:false}
+      exchange: ${APP_RABBITMQ_EVENTS_EXCHANGE:commerce.domain.events}
+      routing-key-prefix: ${APP_RABBITMQ_EVENTS_ROUTING_PREFIX:commerce}
+      declare-topology: ${APP_RABBITMQ_DECLARE_TOPOLOGY:true}

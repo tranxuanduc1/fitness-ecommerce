@@ -1,4 +1,4 @@
-.PHONY: commerce-core-dev data-start data-stop commerce-core-build commerce-core-test commerce-core-up commerce-core-restart commerce-core-logs commerce-core-stop build-commerce-core up-commerce-core restart-commerce-core logs-commerce-core stop-commerce-core dev
+.PHONY: commerce-core-dev message-broker-start message-broker-stop data-start data-stop commerce-core-build commerce-core-test commerce-core-up commerce-core-restart commerce-core-logs commerce-core-stop build-commerce-core up-commerce-core restart-commerce-core logs-commerce-core stop-commerce-core dev
 
 JAVA_HOME := /usr/lib/jvm/java-21-openjdk
 SPRING_DATASOURCE_URL := jdbc:postgresql://localhost:5432/commerce_core_db
@@ -8,6 +8,12 @@ data-start:
 
 data-stop:
 	docker compose -f infra/docker-compose/docker-compose.yml stop postgres adminer
+
+message-broker-stop:
+	docker compose -f infra/docker-compose/docker-compose.yml stop redis rabbitmq
+message-broker-start:
+	docker compose -f infra/docker-compose/docker-compose.yml start redis rabbitmq
+
 commerce-core-test:
 	cd apps/commerce-core-service && JAVA_HOME=$(JAVA_HOME) SPRING_DATASOURCE_URL=$(SPRING_DATASOURCE_URL) ./gradlew clean test --no-daemon
 
