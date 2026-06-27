@@ -37,7 +37,7 @@ class RabbitMqDomainEventPublisherTest {
                 true
         );
         RabbitMqDomainEventPublisher publisher = new RabbitMqDomainEventPublisher(rabbitTemplate, properties);
-        DomainEvent<String> event = new DomainEvent<>(
+        DomainEvent event = new DomainEvent(
                 "evt_123",
                 "lead.created",
                 1,
@@ -78,7 +78,7 @@ class RabbitMqDomainEventPublisherTest {
                 true
         );
         RabbitMqDomainEventPublisher publisher = new RabbitMqDomainEventPublisher(rabbitTemplate, properties);
-        DomainEvent<String> event = new DomainEvent<>(
+        DomainEvent event = new DomainEvent(
                 "evt_123",
                 "lead.created",
                 1,

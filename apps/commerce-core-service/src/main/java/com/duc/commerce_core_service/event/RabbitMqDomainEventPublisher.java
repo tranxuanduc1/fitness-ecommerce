@@ -19,7 +19,7 @@ public class RabbitMqDomainEventPublisher implements DomainEventPublisher {
     }
 
     @Override
-    public void publish(DomainEvent<?> event) {
+    public void publish(DomainEvent event) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -33,7 +33,7 @@ public class RabbitMqDomainEventPublisher implements DomainEventPublisher {
         send(event);
     }
 
-    private void send(DomainEvent<?> event) {
+    private void send(DomainEvent event) {
         rabbitTemplate.convertAndSend(
                 properties.exchange(),
                 routingKeyFor(event),
@@ -58,7 +58,7 @@ public class RabbitMqDomainEventPublisher implements DomainEventPublisher {
         );
     }
 
-    private String routingKeyFor(DomainEvent<?> event) {
+    private String routingKeyFor(DomainEvent event) {
         String prefix = properties.routingKeyPrefix();
         if (prefix == null || prefix.isBlank()) {
             return event.eventType();

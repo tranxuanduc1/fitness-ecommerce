@@ -406,7 +406,7 @@ public class SkuService {
         return changed;
     }
 
-    private void publish(com.duc.commerce_core_service.event.DomainEvent<?> event) {
+    private void publish(com.duc.commerce_core_service.event.DomainEvent event) {
         if (domainEventPublisher != null && event != null) domainEventPublisher.publish(event);
     }
 

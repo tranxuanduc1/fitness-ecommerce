@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 public class NoopDomainEventPublisher implements DomainEventPublisher {
 
     @Override
-    public void publish(DomainEvent<?> event) {
+    public void publish(DomainEvent event) {
         // Intentionally no-op when RabbitMQ publishing is disabled.
     }
 }

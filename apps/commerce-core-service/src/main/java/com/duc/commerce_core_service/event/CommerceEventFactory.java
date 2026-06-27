@@ -28,29 +28,29 @@ public class CommerceEventFactory {
         this.clock = clock;
     }
 
-    public DomainEvent<ProductData> productCreated(ProductCommercial product, Sku sku) {
+    public DomainEvent productCreated(ProductCommercial product, Sku sku) {
         return event("product.created", aggregateKey(product, sku),
                 "product_created_" + aggregateKey(product, sku), productData(product, sku, null));
     }
 
-    public DomainEvent<ProductData> productUpdated(ProductCommercial product) {
+    public DomainEvent productUpdated(ProductCommercial product) {
         return productUpdated(product, null, List.of());
     }
 
-    public DomainEvent<ProductData> productUpdated(ProductCommercial product, Sku sku, List<String> changedFields) {
+    public DomainEvent productUpdated(ProductCommercial product, Sku sku, List<String> changedFields) {
         return event("product.updated", aggregateKey(product, sku),
                 "product_updated_" + aggregateKey(product, sku) + "_" + now(),
                 productData(product, sku, changedFields));
     }
 
-    public DomainEvent<ProductDeletedData> productDeleted(ProductCommercial product, Sku sku, OffsetDateTime deletedAt) {
+    public DomainEvent productDeleted(ProductCommercial product, Sku sku, OffsetDateTime deletedAt) {
         return event("product.deleted", aggregateKey(product, sku),
                 "product_deleted_" + aggregateKey(product, sku),
                 new ProductDeletedData(product.getId(), sku == null ? null : sku.getId(),
                         sku == null ? null : sku.getSkuCode(), deletedAt));
     }
 
-    public DomainEvent<PriceUpdatedData> priceUpdated(Price price) {
+    public DomainEvent priceUpdated(Price price) {
         Sku sku = price.getSku();
         return event("price.updated", sku.getSkuCode(),
                 "price_updated_" + sku.getSkuCode() + "_" + price.getEffectiveFrom(),
@@ -59,7 +59,7 @@ public class CommerceEventFactory {
                         price.getEffectiveTo(), sku.getStatus().name()));
     }
 
-    public DomainEvent<InventoryUpdatedData> inventoryUpdated(InventorySnapshot snapshot) {
+    public DomainEvent inventoryUpdated(InventorySnapshot snapshot) {
         Sku sku = snapshot.getSku();
         boolean inStock = snapshot.getAvailableStock() > 0;
         return event("inventory.updated", sku.getSkuCode(),
@@ -70,7 +70,7 @@ public class CommerceEventFactory {
                         snapshot.getSyncedAt()));
     }
 
-    public DomainEvent<?> promotionUpdated(
+    public DomainEvent promotionUpdated(
             Promotion promotion, List<String> affectedSkus, List<String> changedFields) {
         if (affectedSkus == null) {
             return event("promotion.updated", promotion.getId().toString(),
@@ -84,7 +84,7 @@ public class CommerceEventFactory {
                         affectedSkus, changedFields));
     }
 
-    public DomainEvent<CheckoutPreparedData> checkoutPrepared(CheckoutSession session, int itemCount) {
+    public DomainEvent checkoutPrepared(CheckoutSession session, int itemCount) {
         return event("checkout.prepared", session.getId().toString(),
                 "checkout_prepared_" + session.getId(),
                 new CheckoutPreparedData(session.getId(), session.getCart().getId(),
@@ -93,14 +93,14 @@ public class CommerceEventFactory {
                         session.getInstallFee(), session.getTotalAmount(), "VND", session.getExpiresAt()));
     }
 
-    public DomainEvent<LeadCreatedData> leadCreated(Lead lead) {
+    public DomainEvent leadCreated(Lead lead) {
         return event("lead.created", lead.getId().toString(), "lead_created_" + lead.getId(),
                 new LeadCreatedData(lead.getId(), lead.getFullName(), lead.getPhone(), lead.getEmail(),
                         lead.getProductCode(), "website",
                         new UtmData(lead.getUtmSource(), lead.getUtmMedium(), lead.getUtmCampaign())));
     }
 
-    public DomainEvent<BookingCreatedData> bookingCreated(Booking booking) {
+    public DomainEvent bookingCreated(Booking booking) {
         OffsetDateTime preferredTime = booking.getPreferredTime();
         return event("booking.created", booking.getId().toString(), "booking_created_" + booking.getId(),
                 new BookingCreatedData(booking.getId(), booking.getFullName(), booking.getPhone(), booking.getEmail(),
@@ -120,8 +120,8 @@ public class CommerceEventFactory {
         return sku == null ? product.getProductCode() : sku.getSkuCode();
     }
 
-    private <T> DomainEvent<T> event(String type, String correlationId, String idempotencyKey, T data) {
-        return new DomainEvent<>("evt_" + UUID.randomUUID(), type, 1, SOURCE, now(), null,
+    private DomainEvent event(String type, String correlationId, String idempotencyKey, Object data) {
+        return new DomainEvent("evt_" + UUID.randomUUID(), type, 1, SOURCE, now(), null,
                 correlationId, idempotencyKey, data);
     }
 

@@ -2,7 +2,7 @@ package com.duc.commerce_core_service.event;
 
 import java.time.OffsetDateTime;
 
-public record DomainEvent<T>(
+public record DomainEvent(
         String eventId,
         String eventType,
         int version,
@@ -11,6 +11,6 @@ public record DomainEvent<T>(
         String traceId,
         String correlationId,
         String idempotencyKey,
-        T data
+        Object data
 ) {
 }
