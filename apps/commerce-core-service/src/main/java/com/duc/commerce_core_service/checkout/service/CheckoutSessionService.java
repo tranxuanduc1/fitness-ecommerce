@@ -26,6 +26,9 @@ import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import com.duc.commerce_core_service.inventory.repository.InventorySnapshotRepository;
 import com.duc.commerce_core_service.inventory.service.AvailabilityService;
 import com.duc.commerce_core_service.inventory.service.StockReservationService;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -62,6 +65,39 @@ public class CheckoutSessionService {
     private final CheckoutSessionMapper mapper;
     private final PaginationHelper paginationHelper;
     private final ApplicationEventPublisher eventPublisher;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory commerceEventFactory;
+
+    @Autowired
+    public CheckoutSessionService(
+            CheckoutSessionRepository repository,
+            CheckoutPrepareRequestRepository prepareRequestRepository,
+            CheckoutSessionItemRepository itemRepository,
+            CartService cartService,
+            CustomerService customerService,
+            AvailabilityService availabilityService,
+            InventorySnapshotRepository inventorySnapshotRepository,
+            StockReservationService stockReservationService,
+            CheckoutSessionMapper mapper,
+            PaginationHelper paginationHelper,
+            ApplicationEventPublisher eventPublisher,
+            DomainEventPublisher domainEventPublisher,
+            CommerceEventFactory commerceEventFactory
+    ) {
+        this.paginationHelper = paginationHelper;
+        this.repository = repository;
+        this.prepareRequestRepository = prepareRequestRepository;
+        this.itemRepository = itemRepository;
+        this.cartService = cartService;
+        this.customerService = customerService;
+        this.availabilityService = availabilityService;
+        this.inventorySnapshotRepository = inventorySnapshotRepository;
+        this.stockReservationService = stockReservationService;
+        this.mapper = mapper;
+        this.eventPublisher = eventPublisher;
+        this.domainEventPublisher = domainEventPublisher;
+        this.commerceEventFactory = commerceEventFactory;
+    }
 
     public CheckoutSessionService(
             CheckoutSessionRepository repository,
@@ -76,17 +112,8 @@ public class CheckoutSessionService {
             PaginationHelper paginationHelper,
             ApplicationEventPublisher eventPublisher
     ) {
-        this.paginationHelper = paginationHelper;
-        this.repository = repository;
-        this.prepareRequestRepository = prepareRequestRepository;
-        this.itemRepository = itemRepository;
-        this.cartService = cartService;
-        this.customerService = customerService;
-        this.availabilityService = availabilityService;
-        this.inventorySnapshotRepository = inventorySnapshotRepository;
-        this.stockReservationService = stockReservationService;
-        this.mapper = mapper;
-        this.eventPublisher = eventPublisher;
+        this(repository, prepareRequestRepository, itemRepository, cartService, customerService, availabilityService,
+                inventorySnapshotRepository, stockReservationService, mapper, paginationHelper, eventPublisher, null, null);
     }
 
     @Transactional
@@ -197,6 +224,10 @@ public class CheckoutSessionService {
         attachPrepareRequest(prepareRequest, session);
         cart.touch();
         eventPublisher.publishEvent(new CheckoutPreparedEvent(session.getId(), cart.getId()));
+        if (domainEventPublisher != null && commerceEventFactory != null) {
+            int itemCount = sessionItems.stream().mapToInt(CheckoutSessionItem::getQuantity).sum();
+            domainEventPublisher.publish(commerceEventFactory.checkoutPrepared(session, itemCount));
+        }
         return toResponse(session);
     }
 

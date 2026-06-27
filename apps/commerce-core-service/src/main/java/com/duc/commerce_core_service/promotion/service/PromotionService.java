@@ -16,6 +16,12 @@ import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
 import com.duc.commerce_core_service.promotion.mapper.PromotionMapper;
 import com.duc.commerce_core_service.promotion.repository.PromotionRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
+import com.duc.commerce_core_service.promotion.repository.PromotionTargetRepository;
+import com.duc.commerce_core_service.product.repository.SkuRepository;
+import com.duc.commerce_core_service.promotion.enums.PromotionTargetScope;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -27,6 +33,8 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
+import java.util.ArrayList;
 
 @Service
 public class PromotionService {
@@ -35,12 +43,29 @@ public class PromotionService {
     private final PromotionMapper mapper;
     private final PaginationHelper paginationHelper;
     private final AuditLogService auditLogService;
+    private final PromotionTargetRepository targetRepository;
+    private final SkuRepository skuRepository;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory eventFactory;
 
-    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper, AuditLogService auditLogService) {
+    @Autowired
+    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper,
+                            AuditLogService auditLogService, PromotionTargetRepository targetRepository,
+                            SkuRepository skuRepository, DomainEventPublisher domainEventPublisher,
+                            CommerceEventFactory eventFactory) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.mapper = mapper;
         this.auditLogService = auditLogService;
+        this.targetRepository = targetRepository;
+        this.skuRepository = skuRepository;
+        this.domainEventPublisher = domainEventPublisher;
+        this.eventFactory = eventFactory;
+    }
+
+    public PromotionService(PromotionRepository repository, PromotionMapper mapper, PaginationHelper paginationHelper,
+                            AuditLogService auditLogService) {
+        this(repository, mapper, paginationHelper, auditLogService, null, null, null, null);
     }
 
     @Transactional
@@ -50,6 +75,7 @@ public class PromotionService {
         }
         Promotion saved = repository.save(mapper.toEntity(request));
         auditLogService.recordAdminAction("PROMOTION_CREATED", "Promotion", saved.getId(), null, snapshot(saved));
+        publish(saved, List.of("created"));
         return mapper.toResponse(saved);
     }
 
@@ -80,7 +106,9 @@ public class PromotionService {
         promotion.setStartsAt(startsAt == null ? OffsetDateTime.now() : startsAt);
         promotion.setEndsAt(endsAt);
         promotion.setStatus(PromotionStatus.ACTIVE);
-        return repository.save(promotion);
+        Promotion saved = repository.save(promotion);
+        publish(saved, List.of("created"));
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -126,6 +154,7 @@ public class PromotionService {
         mapper.updateEntity(promotion, request);
         Promotion saved = repository.save(promotion);
         auditLogService.recordAdminAction("PROMOTION_UPDATED", "Promotion", saved.getId(), before, snapshot(saved));
+        publish(saved, changedFields(before, snapshot(saved)));
         return mapper.toResponse(saved);
     }
 
@@ -136,6 +165,7 @@ public class PromotionService {
         transitionStatus(promotion, status);
         Promotion saved = repository.save(promotion);
         auditLogService.recordAdminAction("PROMOTION_UPDATED", "Promotion", saved.getId(), before, snapshot(saved));
+        publish(saved, changedFields(before, snapshot(saved)));
         return saved;
     }
 
@@ -151,6 +181,7 @@ public class PromotionService {
         promotion.setDeletedAt(OffsetDateTime.now());
         repository.save(promotion);
         auditLogService.recordAdminAction("PROMOTION_DELETED", "Promotion", promotion.getId(), before, snapshot(promotion));
+        publish(promotion, List.of("deleted_at"));
     }
 
     Promotion findActiveById(UUID id) {
@@ -184,6 +215,35 @@ public class PromotionService {
         data.put("endsAt", promotion.getEndsAt());
         data.put("deletedAt", promotion.getDeletedAt());
         return data;
+    }
+
+    void publishTargetsChanged(Promotion promotion) {
+        publish(promotion, List.of("affected_skus"));
+    }
+
+    private void publish(Promotion promotion, List<String> changedFields) {
+        if (domainEventPublisher == null || eventFactory == null) return;
+        List<String> affectedSkus = List.of();
+        if (targetRepository != null && skuRepository != null) {
+            List<UUID> skuIds = targetRepository.findByPromotionId(promotion.getId()).stream()
+                    .filter(target -> target.getTargetScope() == PromotionTargetScope.SKU)
+                    .map(target -> target.getTargetId()).toList();
+            affectedSkus = skuRepository.findAllById(skuIds).stream().map(sku -> sku.getSkuCode()).toList();
+        }
+        // Keep messages bounded. Consumers re-fetch the promotion when the explicit SKU list is too large.
+        if (affectedSkus.size() > 100) affectedSkus = null;
+        domainEventPublisher.publish(eventFactory.promotionUpdated(promotion, affectedSkus, changedFields));
+    }
+
+    private List<String> changedFields(Map<String, Object> before, Map<String, Object> after) {
+        List<String> changed = new ArrayList<>();
+        Map<String, String> eventNames = Map.of(
+                "name", "name", "status", "status", "discountType", "promotion_type",
+                "startsAt", "start_at", "endsAt", "end_at", "discountValue", "discount_value");
+        eventNames.forEach((entityField, eventField) -> {
+            if (!java.util.Objects.equals(before.get(entityField), after.get(entityField))) changed.add(eventField);
+        });
+        return changed;
     }
 
 }

@@ -14,6 +14,9 @@ import com.duc.commerce_core_service.inventory.repository.InventorySnapshotRepos
 import com.duc.commerce_core_service.product.entity.Sku;
 import com.duc.commerce_core_service.product.service.SkuService;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -33,12 +36,24 @@ public class InventorySnapshotService {
     private final SkuService skuService;
     private final InventorySnapshotMapper mapper;
     private final PaginationHelper paginationHelper;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory eventFactory;
 
-    public InventorySnapshotService(InventorySnapshotRepository repository, SkuService skuService, InventorySnapshotMapper mapper, PaginationHelper paginationHelper) {
+    @Autowired
+    public InventorySnapshotService(InventorySnapshotRepository repository, SkuService skuService, InventorySnapshotMapper mapper,
+                                    PaginationHelper paginationHelper, DomainEventPublisher domainEventPublisher,
+                                    CommerceEventFactory eventFactory) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
         this.skuService = skuService;
         this.mapper = mapper;
+        this.domainEventPublisher = domainEventPublisher;
+        this.eventFactory = eventFactory;
+    }
+
+    public InventorySnapshotService(InventorySnapshotRepository repository, SkuService skuService,
+                                    InventorySnapshotMapper mapper, PaginationHelper paginationHelper) {
+        this(repository, skuService, mapper, paginationHelper, null, null);
     }
 
     @Transactional
@@ -68,7 +83,9 @@ public class InventorySnapshotService {
         snapshot.setAvailableStock(calculateAvailableStock(snapshot.getD365Stock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
         snapshot.setSource(source == null ? InventorySource.MANUAL : source);
         snapshot.setSyncedAt(OffsetDateTime.now());
-        return repository.save(snapshot);
+        InventorySnapshot saved = repository.save(snapshot);
+        publish(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -132,7 +149,9 @@ public class InventorySnapshotService {
         snapshot.setAvailableStock(calculateAvailableStock(snapshot.getD365Stock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
         snapshot.setSource(source == null ? InventorySource.D365 : source);
         snapshot.setSyncedAt(syncedAt == null ? OffsetDateTime.now() : syncedAt);
-        return repository.save(snapshot);
+        InventorySnapshot saved = repository.save(snapshot);
+        publish(saved);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -159,6 +178,12 @@ public class InventorySnapshotService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private void publish(InventorySnapshot snapshot) {
+        if (domainEventPublisher != null && eventFactory != null) {
+            domainEventPublisher.publish(eventFactory.inventoryUpdated(snapshot));
+        }
     }
 
 }

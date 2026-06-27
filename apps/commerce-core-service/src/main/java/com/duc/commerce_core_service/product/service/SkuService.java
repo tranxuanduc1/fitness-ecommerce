@@ -22,6 +22,8 @@ import com.duc.commerce_core_service.product.repository.PriceRepository;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
 import com.duc.commerce_core_service.product.repository.SkuRepository;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -47,6 +49,8 @@ public class SkuService {
     private final SkuMapper mapper;
     private final PaginationHelper paginationHelper;
     private final AuditLogService auditLogService;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory eventFactory;
 
     @Autowired
     public SkuService(
@@ -55,7 +59,9 @@ public class SkuService {
             PriceRepository priceRepository,
             SkuMapper mapper,
             PaginationHelper paginationHelper,
-            AuditLogService auditLogService
+            AuditLogService auditLogService,
+            DomainEventPublisher domainEventPublisher,
+            CommerceEventFactory eventFactory
     ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
@@ -63,6 +69,8 @@ public class SkuService {
         this.priceRepository = priceRepository;
         this.mapper = mapper;
         this.auditLogService = auditLogService;
+        this.domainEventPublisher = domainEventPublisher;
+        this.eventFactory = eventFactory;
     }
 
     public SkuService(
@@ -72,7 +80,7 @@ public class SkuService {
             SkuMapper mapper,
             PaginationHelper paginationHelper
     ) {
-        this(repository, productRepository, priceRepository, mapper, paginationHelper, null);
+        this(repository, productRepository, priceRepository, mapper, paginationHelper, null, null, null);
     }
 
     @Transactional
@@ -86,8 +94,10 @@ public class SkuService {
                         "Product not found with id: " + request.productId()
                 ));
         Sku saved = repository.save(mapper.toEntity(request, product));
-        savePriceVersion(saved, request.currency(), request.basePrice(), request.salePrice(), request.effectiveFrom(), request.effectiveTo(), request.source());
+        Price price = savePriceVersion(saved, request.currency(), request.basePrice(), request.salePrice(), request.effectiveFrom(), request.effectiveTo(), request.source());
         recordAudit("SKU_CREATED", "Sku", saved.getId(), null, snapshot(saved));
+        publish(eventFactory == null ? null : eventFactory.productCreated(product, saved));
+        publish(eventFactory == null ? null : eventFactory.priceUpdated(price));
         return toResponse(saved);
     }
 
@@ -141,6 +151,7 @@ public class SkuService {
     @Transactional
     public Sku update(UUID id, String barcode, String name, String color, String size, Boolean sellable) {
         Sku sku = findActiveById(id);
+        Map<String, Object> before = snapshot(sku);
         sku.setBarcode(barcode);
         sku.setName(name);
         sku.setColor(color);
@@ -148,7 +159,9 @@ public class SkuService {
         if (sellable != null) {
             sku.setSellable(sellable);
         }
-        return repository.save(sku);
+        Sku saved = repository.save(sku);
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
+        return saved;
     }
 
     @Transactional
@@ -162,7 +175,9 @@ public class SkuService {
         recordAudit("SKU_UPDATED", "Sku", saved.getId(), before, snapshot(saved));
         if (!beforePrice.equals(priceSnapshot(saved))) {
             recordAudit("PRICE_UPDATED", "Sku", saved.getId(), beforePrice, priceSnapshot(saved));
+            findLatestPrice(saved).ifPresent(price -> publish(eventFactory == null ? null : eventFactory.priceUpdated(price)));
         }
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
         return toResponse(saved);
     }
 
@@ -178,6 +193,7 @@ public class SkuService {
         transitionStatus(sku, status);
         Sku saved = repository.save(sku);
         recordAudit("SKU_UPDATED", "Sku", saved.getId(), before, snapshot(saved));
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
         return saved;
     }
 
@@ -189,6 +205,7 @@ public class SkuService {
         sku.setDeletedAt(OffsetDateTime.now());
         repository.save(sku);
         recordAudit("SKU_DELETED", "Sku", sku.getId(), before, snapshot(sku));
+        publish(eventFactory == null ? null : eventFactory.productDeleted(sku.getProduct(), sku, sku.getDeletedAt()));
     }
 
     public Sku findActiveById(UUID id) {
@@ -375,6 +392,22 @@ public class SkuService {
         if (auditLogService != null) {
             auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
         }
+    }
+
+    private void publishProductUpdated(Sku sku, List<String> changedFields) {
+        publish(eventFactory == null ? null : eventFactory.productUpdated(sku.getProduct(), sku, changedFields));
+    }
+
+    private List<String> changedFields(Map<String, Object> before, Map<String, Object> after) {
+        List<String> changed = new java.util.ArrayList<>();
+        for (String field : List.of("name", "sellable", "status")) {
+            if (!Objects.equals(before.get(field), after.get(field))) changed.add(field);
+        }
+        return changed;
+    }
+
+    private void publish(com.duc.commerce_core_service.event.DomainEvent<?> event) {
+        if (domainEventPublisher != null && event != null) domainEventPublisher.publish(event);
     }
 
 }

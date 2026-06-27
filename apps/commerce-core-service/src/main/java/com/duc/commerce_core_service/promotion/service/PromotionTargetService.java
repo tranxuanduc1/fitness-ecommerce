@@ -55,7 +55,9 @@ public class PromotionTargetService {
         target.setPromotion(promotion);
         target.setTargetScope(targetScope);
         target.setTargetId(targetId);
-        return repository.save(target);
+        PromotionTarget saved = repository.save(target);
+        promotionService.publishTargetsChanged(promotion);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -110,7 +112,9 @@ public class PromotionTargetService {
 
     @Transactional
     public void delete(UUID id) {
-        repository.delete(getById(id));
+        PromotionTarget target = getById(id);
+        repository.delete(target);
+        promotionService.publishTargetsChanged(target.getPromotion());
     }
 
     private Pageable pageable(Integer page, Integer pageSize) {

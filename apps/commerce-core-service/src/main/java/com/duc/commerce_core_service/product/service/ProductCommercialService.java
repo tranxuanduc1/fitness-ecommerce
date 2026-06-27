@@ -22,6 +22,8 @@ import com.duc.commerce_core_service.product.mapper.ProductCommercialMapper;
 import com.duc.commerce_core_service.product.mapper.SkuMapper;
 import com.duc.commerce_core_service.product.repository.ProductCommercialRepository;
 import com.duc.commerce_core_service.product.repository.SkuRepository;
+import com.duc.commerce_core_service.event.CommerceEventFactory;
+import com.duc.commerce_core_service.event.DomainEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -33,6 +35,8 @@ import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 
 @Service
 public class ProductCommercialService {
@@ -44,6 +48,8 @@ public class ProductCommercialService {
     private final PaginationHelper paginationHelper;
     private final SkuService skuService;
     private final AuditLogService auditLogService;
+    private final DomainEventPublisher domainEventPublisher;
+    private final CommerceEventFactory eventFactory;
 
     @Autowired
     public ProductCommercialService(
@@ -53,7 +59,9 @@ public class ProductCommercialService {
         SkuMapper skuMapper,
         PaginationHelper paginationHelper,
         SkuService skuService,
-        AuditLogService auditLogService
+        AuditLogService auditLogService,
+        DomainEventPublisher domainEventPublisher,
+        CommerceEventFactory eventFactory
     ) {
         this.repository = repository;
         this.skuRepository = skuRepository;
@@ -62,6 +70,8 @@ public class ProductCommercialService {
         this.paginationHelper = paginationHelper;
         this.skuService = skuService;
         this.auditLogService = auditLogService;
+        this.domainEventPublisher = domainEventPublisher;
+        this.eventFactory = eventFactory;
     }
 
     public ProductCommercialService(
@@ -72,7 +82,7 @@ public class ProductCommercialService {
         PaginationHelper paginationHelper,
         SkuService skuService
     ) {
-        this(repository, skuRepository, mapper, skuMapper, paginationHelper, skuService, null);
+        this(repository, skuRepository, mapper, skuMapper, paginationHelper, skuService, null, null, null);
     }
 
     @Transactional(readOnly = true)
@@ -137,6 +147,7 @@ public class ProductCommercialService {
                 null,
                 snapshot(saved)
         );
+        publish(eventFactory == null ? null : eventFactory.productCreated(saved, null));
 
         return mapper.toResponse(saved);
     }
@@ -185,6 +196,7 @@ public class ProductCommercialService {
                 before,
                 snapshot(saved)
         );
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
 
         return mapper.toResponse(saved);
     }
@@ -197,6 +209,7 @@ public class ProductCommercialService {
 
         ProductCommercial saved = repository.save(product);
         recordAudit("PRODUCT_COMMERCIAL_UPDATED", "ProductCommercial", saved.getId(), before, snapshot(saved));
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
 
         return mapper.toResponse(saved);
     }
@@ -209,6 +222,7 @@ public class ProductCommercialService {
 
         ProductCommercial saved = repository.save(product);
         recordAudit("PRODUCT_COMMERCIAL_UPDATED", "ProductCommercial", saved.getId(), before, snapshot(saved));
+        publishProductUpdated(saved, changedFields(before, snapshot(saved)));
 
         return mapper.toResponse(saved);
     }
@@ -221,6 +235,13 @@ public class ProductCommercialService {
 
         repository.save(product);
         recordAudit("PRODUCT_COMMERCIAL_DELETED", "ProductCommercial", product.getId(), before, snapshot(product));
+        List<Sku> skus = skuRepository.findByProductIdAndDeletedAtIsNull(product.getId());
+        OffsetDateTime deletedAt = product.getDeletedAt();
+        if (skus.isEmpty()) {
+            publish(eventFactory == null ? null : eventFactory.productDeleted(product, null, deletedAt));
+        } else {
+            skus.forEach(sku -> publish(eventFactory.productDeleted(product, sku, deletedAt)));
+        }
     }
 
     private Map<String, Object> snapshot(ProductCommercial product) {
@@ -238,6 +259,34 @@ public class ProductCommercialService {
         if (auditLogService != null) {
             auditLogService.recordAdminAction(action, resourceType, resourceId, before, after);
         }
+    }
+
+    private void publishProductUpdated(ProductCommercial product, List<String> changedFields) {
+        if (eventFactory == null) return;
+        List<Sku> skus = skuRepository.findByProductIdAndDeletedAtIsNull(product.getId());
+        if (skus.isEmpty()) {
+            publish(eventFactory.productUpdated(product, null, changedFields));
+        } else {
+            skus.forEach(sku -> publish(eventFactory.productUpdated(product, sku, changedFields)));
+        }
+    }
+
+    private List<String> changedFields(Map<String, Object> before, Map<String, Object> after) {
+        List<String> changed = new ArrayList<>();
+        for (String field : List.of("brand", "categoryId", "status")) {
+            if (!java.util.Objects.equals(before.get(field), after.get(field))) {
+                changed.add(toSnakeCase(field));
+            }
+        }
+        return changed;
+    }
+
+    private String toSnakeCase(String value) {
+        return value.replaceAll("([a-z])([A-Z])", "$1_$2").toLowerCase();
+    }
+
+    private void publish(com.duc.commerce_core_service.event.DomainEvent<?> event) {
+        if (domainEventPublisher != null && event != null) domainEventPublisher.publish(event);
     }
 
     private ProductCommercial findActiveProductById(UUID id) {

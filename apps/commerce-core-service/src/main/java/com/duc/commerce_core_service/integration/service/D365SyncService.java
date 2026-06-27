@@ -83,8 +83,12 @@ public class D365SyncService {
         product.setSource(ProductCommercialSource.D365);
 
         ProductCommercial savedProduct = productRepository.save(product);
-        syncSkus(savedProduct, request.skus());
-        domainEventPublisher.publish(eventFactory.productUpdated(savedProduct));
+        int syncedSkuCount = syncSkus(savedProduct, request.skus());
+        if (syncedSkuCount == 0) {
+            domainEventPublisher.publish(isNew
+                    ? eventFactory.productCreated(savedProduct, null)
+                    : eventFactory.productUpdated(savedProduct, null, List.of("name", "brand", "category_id", "sellable")));
+        }
         return savedProduct;
     }
 
@@ -154,22 +158,23 @@ public class D365SyncService {
                         syncedAt
                 );
 
-        domainEventPublisher.publish(eventFactory.inventoryUpdated(snapshot));
         return snapshot;
     }
 
-    private void syncSkus(ProductCommercial product, List<D365SyncSkuRequest> requests) {
+    private int syncSkus(ProductCommercial product, List<D365SyncSkuRequest> requests) {
         if (requests == null) {
-            return;
+            return 0;
         }
 
+        int syncedCount = 0;
         for (D365SyncSkuRequest request : requests) {
             if (request == null || request.skuCode() == null || request.skuCode().isBlank()) {
                 continue;
             }
 
             Sku sku = skuRepository.findBySkuCodeAndDeletedAtIsNull(request.skuCode()).orElseGet(Sku::new);
-            if (sku.getCreatedAt() == null) {
+            boolean isNew = sku.getCreatedAt() == null;
+            if (isNew) {
                 sku.setSkuCode(request.skuCode());
                 sku.setStatus(SkuStatus.ACTIVE);
             }
@@ -180,8 +185,14 @@ public class D365SyncService {
             sku.setColor(blankToNull(request.color()));
             sku.setSize(blankToNull(request.size()));
             sku.setSellable(request.sellable() == null || request.sellable());
-            skuRepository.save(sku);
+            Sku saved = skuRepository.save(sku);
+            domainEventPublisher.publish(isNew
+                    ? eventFactory.productCreated(product, saved)
+                    : eventFactory.productUpdated(product, saved,
+                            List.of("name", "brand", "category_id", "sellable")));
+            syncedCount++;
         }
+        return syncedCount;
     }
     private String blankToNull(String value) {
         if (value == null) {

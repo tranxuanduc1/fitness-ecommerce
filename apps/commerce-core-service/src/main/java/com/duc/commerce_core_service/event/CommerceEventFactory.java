@@ -1,203 +1,154 @@
 package com.duc.commerce_core_service.event;
 
 import com.duc.commerce_core_service.booking.entity.Booking;
+import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
 import com.duc.commerce_core_service.inventory.entity.InventorySnapshot;
 import com.duc.commerce_core_service.lead.entity.Lead;
 import com.duc.commerce_core_service.product.entity.Price;
 import com.duc.commerce_core_service.product.entity.ProductCommercial;
 import com.duc.commerce_core_service.product.entity.Sku;
+import com.duc.commerce_core_service.promotion.entity.Promotion;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 @Component
 public class CommerceEventFactory {
 
     private static final String SOURCE = "commerce-core-service";
-
     private final Clock clock;
 
     public CommerceEventFactory(Clock clock) {
         this.clock = clock;
     }
 
-    public DomainEvent<ProductUpdatedData> productUpdated(ProductCommercial product) {
-        return new DomainEvent<>(
-                eventId(),
-                "product.updated",
-                1,
-                SOURCE,
-                now(),
-                null,
-                product.getProductCode(),
-                "product_updated_" + product.getProductCode(),
-                new ProductUpdatedData(
-                        product.getId(),
-                        product.getProductCode(),
-                        product.getName(),
-                        product.getBrand(),
-                        product.getCategoryId(),
-                        product.getStatus().name(),
-                        product.getSource().name(),
-                        product.getExternalProductId(),
-                        Boolean.TRUE.equals(product.getSellable())
-                )
-        );
+    public DomainEvent<ProductData> productCreated(ProductCommercial product, Sku sku) {
+        return event("product.created", aggregateKey(product, sku),
+                "product_created_" + aggregateKey(product, sku), productData(product, sku, null));
+    }
+
+    public DomainEvent<ProductData> productUpdated(ProductCommercial product) {
+        return productUpdated(product, null, List.of());
+    }
+
+    public DomainEvent<ProductData> productUpdated(ProductCommercial product, Sku sku, List<String> changedFields) {
+        return event("product.updated", aggregateKey(product, sku),
+                "product_updated_" + aggregateKey(product, sku) + "_" + now(),
+                productData(product, sku, changedFields));
+    }
+
+    public DomainEvent<ProductDeletedData> productDeleted(ProductCommercial product, Sku sku, OffsetDateTime deletedAt) {
+        return event("product.deleted", aggregateKey(product, sku),
+                "product_deleted_" + aggregateKey(product, sku),
+                new ProductDeletedData(product.getId(), sku == null ? null : sku.getId(),
+                        sku == null ? null : sku.getSkuCode(), deletedAt));
     }
 
     public DomainEvent<PriceUpdatedData> priceUpdated(Price price) {
         Sku sku = price.getSku();
-        return new DomainEvent<>(
-                eventId(),
-                "price.updated",
-                1,
-                SOURCE,
-                now(),
-                null,
-                sku.getSkuCode(),
+        return event("price.updated", sku.getSkuCode(),
                 "price_updated_" + sku.getSkuCode() + "_" + price.getEffectiveFrom(),
-                new PriceUpdatedData(
-                        sku.getSkuCode(),
-                        price.getBasePrice(),
-                        price.getBasePrice(),
-                        price.getSalePrice(),
-                        price.getCurrency().name(),
-                        price.getEffectiveFrom(),
-                        price.getEffectiveTo()
-                )
-        );
+                new PriceUpdatedData(sku.getId(), sku.getSkuCode(), price.getBasePrice(), price.getBasePrice(),
+                        price.getSalePrice(), price.getCurrency().name(), price.getEffectiveFrom(),
+                        price.getEffectiveTo(), sku.getStatus().name()));
     }
 
     public DomainEvent<InventoryUpdatedData> inventoryUpdated(InventorySnapshot snapshot) {
         Sku sku = snapshot.getSku();
-        return new DomainEvent<>(
-                eventId(),
-                "inventory.updated",
-                1,
-                SOURCE,
-                now(),
-                null,
-                sku.getSkuCode(),
-                "inventory_updated_" + sku.getSkuCode() + "_" + snapshot.getSyncedAt(),
-                new InventoryUpdatedData(
-                        sku.getSkuCode(),
-                        snapshot.getAvailableStock(),
-                        snapshot.getAvailableStock() > 0,
-                        snapshot.getAvailableStock() > 0 ? "IN_STOCK" : "OUT_OF_STOCK",
-                        snapshot.getSyncedAt()
-                )
-        );
+        boolean inStock = snapshot.getAvailableStock() > 0;
+        return event("inventory.updated", sku.getSkuCode(),
+                "inventory_updated_" + sku.getSkuCode() + "_" + snapshot.getWarehouseCode() + "_" + snapshot.getSyncedAt(),
+                new InventoryUpdatedData(sku.getId(), sku.getSkuCode(), snapshot.getWarehouseCode(),
+                        snapshot.getD365Stock(), snapshot.getSafetyStock(), snapshot.getReservedStock(),
+                        snapshot.getAvailableStock(), inStock, inStock ? "IN_STOCK" : "OUT_OF_STOCK",
+                        snapshot.getSyncedAt()));
+    }
+
+    public DomainEvent<?> promotionUpdated(
+            Promotion promotion, List<String> affectedSkus, List<String> changedFields) {
+        if (affectedSkus == null) {
+            return event("promotion.updated", promotion.getId().toString(),
+                    "promotion_updated_" + promotion.getId() + "_" + now(),
+                    new PromotionSummaryData(promotion.getId(), promotion.getStatus().name(), changedFields));
+        }
+        return event("promotion.updated", promotion.getId().toString(),
+                "promotion_updated_" + promotion.getId() + "_" + now(),
+                new PromotionUpdatedData(promotion.getId(), promotion.getName(), promotion.getDiscountType().name(),
+                        promotion.getStatus().name(), promotion.getStartsAt(), promotion.getEndsAt(),
+                        affectedSkus, changedFields));
+    }
+
+    public DomainEvent<CheckoutPreparedData> checkoutPrepared(CheckoutSession session, int itemCount) {
+        return event("checkout.prepared", session.getId().toString(),
+                "checkout_prepared_" + session.getId(),
+                new CheckoutPreparedData(session.getId(), session.getCart().getId(),
+                        session.getCustomer() == null ? null : session.getCustomer().getId(), itemCount,
+                        session.getSubtotalAmount(), session.getDiscountAmount(), session.getShippingFee(),
+                        session.getInstallFee(), session.getTotalAmount(), "VND", session.getExpiresAt()));
     }
 
     public DomainEvent<LeadCreatedData> leadCreated(Lead lead) {
-        return new DomainEvent<>(
-                eventId(),
-                "lead.created",
-                1,
-                SOURCE,
-                now(),
-                null,
-                lead.getId().toString(),
-                "lead_created_" + lead.getId(),
-                new LeadCreatedData(
-                        lead.getId(),
-                        lead.getFullName(),
-                        lead.getPhone(),
-                        lead.getEmail(),
-                        lead.getProductCode(),
-                        "website",
-                        new UtmData(lead.getUtmSource(), lead.getUtmMedium(), lead.getUtmCampaign())
-                )
-        );
+        return event("lead.created", lead.getId().toString(), "lead_created_" + lead.getId(),
+                new LeadCreatedData(lead.getId(), lead.getFullName(), lead.getPhone(), lead.getEmail(),
+                        lead.getProductCode(), "website",
+                        new UtmData(lead.getUtmSource(), lead.getUtmMedium(), lead.getUtmCampaign())));
     }
 
     public DomainEvent<BookingCreatedData> bookingCreated(Booking booking) {
-        return new DomainEvent<>(
-                eventId(),
-                "booking.created",
-                1,
-                SOURCE,
-                now(),
-                null,
-                booking.getId().toString(),
-                "booking_created_" + booking.getId(),
-                new BookingCreatedData(
-                        booking.getId(),
-                        booking.getFullName(),
-                        booking.getPhone(),
-                        booking.getShowroomCode(),
-                        booking.getPreferredTime()
-                )
-        );
+        OffsetDateTime preferredTime = booking.getPreferredTime();
+        return event("booking.created", booking.getId().toString(), "booking_created_" + booking.getId(),
+                new BookingCreatedData(booking.getId(), booking.getFullName(), booking.getPhone(), booking.getEmail(),
+                        booking.getShowroomCode(), preferredTime == null ? null : preferredTime.toLocalDate(),
+                        preferredTime == null ? null : preferredTime.toLocalTime(), booking.getStatus().name()));
     }
 
-    private String eventId() {
-        return "evt_" + UUID.randomUUID();
+    private ProductData productData(ProductCommercial product, Sku sku, List<String> changedFields) {
+        return new ProductData(product.getId(), product.getProductCode(), sku == null ? null : sku.getId(),
+                sku == null ? null : sku.getSkuCode(), product.getBrand(), product.getCategoryId(),
+                sku == null ? product.getStatus().name() : sku.getStatus().name(),
+                Boolean.TRUE.equals(product.getSellable()) && (sku == null || Boolean.TRUE.equals(sku.getSellable())),
+                changedFields);
+    }
+
+    private String aggregateKey(ProductCommercial product, Sku sku) {
+        return sku == null ? product.getProductCode() : sku.getSkuCode();
+    }
+
+    private <T> DomainEvent<T> event(String type, String correlationId, String idempotencyKey, T data) {
+        return new DomainEvent<>("evt_" + UUID.randomUUID(), type, 1, SOURCE, now(), null,
+                correlationId, idempotencyKey, data);
     }
 
     private OffsetDateTime now() {
         return OffsetDateTime.now(clock);
     }
 
-    public record ProductUpdatedData(
-            UUID productId,
-            String productCode,
-            String name,
-            String brand,
-            UUID categoryId,
-            String status,
-            String source,
-            String externalProductId,
-            boolean sellable
-    ) {
-    }
-
-    public record PriceUpdatedData(
-            String sku,
-            java.math.BigDecimal basePrice,
-            java.math.BigDecimal webPrice,
-            java.math.BigDecimal salePrice,
-            String currency,
-            OffsetDateTime validFrom,
-            OffsetDateTime validTo
-    ) {
-    }
-
-    public record InventoryUpdatedData(
-            String sku,
-            Integer availableStock,
-            boolean inStock,
-            String stockStatus,
-            OffsetDateTime syncedAt
-    ) {
-    }
-
-    public record LeadCreatedData(
-            UUID leadId,
-            String fullName,
-            String phone,
-            String email,
-            String productSku,
-            String source,
-            UtmData utm
-    ) {
-    }
-
-    public record BookingCreatedData(
-            UUID bookingId,
-            String fullName,
-            String phone,
-            String showroomId,
-            OffsetDateTime preferredTime
-    ) {
-    }
-
-    public record UtmData(
-            String source,
-            String medium,
-            String campaign
-    ) {
-    }
+    public record ProductData(UUID productId, String productCode, UUID skuId, String sku, String brand,
+                              UUID categoryId, String status, boolean sellable, List<String> changedFields) {}
+    public record ProductDeletedData(UUID productId, UUID skuId, String sku, OffsetDateTime deletedAt) {}
+    public record PriceUpdatedData(UUID skuId, String sku, BigDecimal basePrice, BigDecimal webPrice,
+                                   BigDecimal salePrice, String currency, OffsetDateTime validFrom,
+                                   OffsetDateTime validTo, String status) {}
+    public record InventoryUpdatedData(UUID skuId, String sku, String warehouseCode, Integer totalStock,
+                                       Integer safetyStock, Integer reservedStock, Integer availableStock,
+                                       boolean isInStock, String stockStatus, OffsetDateTime syncedAt) {}
+    public record PromotionUpdatedData(UUID promotionId, String name, String promotionType, String status,
+                                       OffsetDateTime startAt, OffsetDateTime endAt, List<String> affectedSkus,
+                                       List<String> changedFields) {}
+    public record PromotionSummaryData(UUID promotionId, String status, List<String> changedFields) {}
+    public record CheckoutPreparedData(UUID checkoutSessionId, UUID cartId, UUID customerId, int itemCount,
+                                       BigDecimal subtotal, BigDecimal discountTotal, BigDecimal shippingFee,
+                                       BigDecimal installFee, BigDecimal grandTotal, String currency,
+                                       OffsetDateTime expiresAt) {}
+    public record LeadCreatedData(UUID leadId, String fullName, String phone, String email, String productSku,
+                                  String source, UtmData utm) {}
+    public record BookingCreatedData(UUID bookingId, String fullName, String phone, String email,
+                                     String showroomId, LocalDate bookingDate, LocalTime bookingTime, String status) {}
+    public record UtmData(String source, String medium, String campaign) {}
 }

@@ -36,7 +36,7 @@ app:
       secret: ${APP_JWT_SECRET:change-this-secret-in-production-change-this-secret}
   messaging:
     rabbitmq:
-      enabled: ${APP_RABBITMQ_EVENTS_ENABLED:false}
+      enabled: ${APP_RABBITMQ_EVENTS_ENABLED:true}
       exchange: ${APP_RABBITMQ_EVENTS_EXCHANGE:commerce.domain.events}
       routing-key-prefix: ${APP_RABBITMQ_EVENTS_ROUTING_PREFIX:commerce}
       declare-topology: ${APP_RABBITMQ_DECLARE_TOPOLOGY:true}
