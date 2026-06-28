@@ -1,4 +1,24 @@
 import type { ReactNode } from "react";
+import {
+  AppstoreOutlined,
+  AuditOutlined,
+  BarcodeOutlined,
+  CalendarOutlined,
+  CreditCardOutlined,
+  DatabaseOutlined,
+  HomeOutlined,
+  HistoryOutlined,
+  LockOutlined,
+  PercentageOutlined,
+  PropertySafetyOutlined,
+  SafetyOutlined,
+  ShoppingCartOutlined,
+  SolutionOutlined,
+  TagsOutlined,
+  TeamOutlined,
+  UserOutlined,
+  AimOutlined,
+} from "@ant-design/icons";
 
 export type ResourceFieldType =
   | "input"
@@ -45,6 +65,7 @@ export type ResourceConfig = {
   name: string;
   path: string;
   label: string;
+  icon?: ReactNode;
   listColumns: ResourceColumn[];
   searchFields?: ResourceField[];
   formFields?: ResourceField[];
@@ -63,6 +84,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "products-commercial",
     path: "products-commercial",
     label: "Products",
+    icon: <AppstoreOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -125,6 +147,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "skus",
     path: "skus",
     label: "SKUs",
+    icon: <BarcodeOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -208,6 +231,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "inventory-snapshots",
     path: "inventory-snapshots",
     label: "Inventory",
+    icon: <DatabaseOutlined />,
     creatable: true,
     deletable: false,
     searchFields: [
@@ -242,6 +266,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "virtual-stock-rules",
     path: "virtual-stock-rules",
     label: "Virtual Stock Rules",
+    icon: <SafetyOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -294,6 +319,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "customers",
     path: "customers",
     label: "Customers",
+    icon: <UserOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -347,6 +373,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "customer-addresses",
     path: "customer-addresses",
     label: "Customer Addresses",
+    icon: <HomeOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -385,6 +412,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "carts",
     path: "carts",
     label: "Carts",
+    icon: <ShoppingCartOutlined />,
     deletable: false,
     listColumns: [
       { title: "ID", dataIndex: "id" },
@@ -425,6 +453,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "checkout-sessions",
     path: "checkout-sessions",
     label: "Checkout Sessions",
+    icon: <CreditCardOutlined />,
     creatable: true,
     deletable: false,
     formFields: [
@@ -498,6 +527,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "bookings",
     path: "bookings",
     label: "Bookings",
+    icon: <CalendarOutlined />,
     creatable: true,
     editable: true,
     deletable: false,
@@ -578,6 +608,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "leads",
     path: "leads",
     label: "Leads",
+    icon: <SolutionOutlined />,
     creatable: true,
     editable: true,
     deletable: false,
@@ -660,6 +691,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "promotions",
     path: "promotions",
     label: "Promotions",
+    icon: <PercentageOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -717,6 +749,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "coupons",
     path: "coupons",
     label: "Coupons",
+    icon: <TagsOutlined />,
     creatable: true,
     editable: true,
     deletable: true,
@@ -771,6 +804,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "coupon-usages",
     path: "coupon-usages",
     label: "Coupon Usages",
+    icon: <HistoryOutlined />,
     creatable: true,
     deletable: false,
     formFields: [
@@ -800,6 +834,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "promotion-targets",
     path: "promotion-targets",
     label: "Promotion Targets",
+    icon: <AimOutlined />,
     creatable: true,
     deletable: false,
     searchFields: [{ name: "promotionId", label: "Promotion ID", type: "input" }],
@@ -824,6 +859,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "admin-users",
     path: "admin-users",
     label: "Admin Users",
+    icon: <TeamOutlined />,
     creatable: true,
     deletable: true,
     searchFields: [
@@ -876,6 +912,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "roles",
     path: "roles",
     label: "Roles",
+    icon: <LockOutlined />,
     creatable: true,
     deletable: true,
     searchFields: [{ name: "keyword", label: "Keyword", type: "input" }],
@@ -907,6 +944,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "permissions",
     path: "permissions",
     label: "Permissions",
+    icon: <PropertySafetyOutlined />,
     creatable: true,
     deletable: true,
     searchFields: [{ name: "keyword", label: "Keyword", type: "input" }],
@@ -926,6 +964,7 @@ export const resourceConfigs: ResourceConfig[] = [
     name: "audit-logs",
     path: "audit-logs",
     label: "Audit Logs",
+    icon: <AuditOutlined />,
     deletable: false,
     searchFields: [
       { name: "actorId", label: "Actor ID", type: "input" },

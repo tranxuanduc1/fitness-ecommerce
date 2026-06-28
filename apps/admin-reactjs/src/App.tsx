@@ -44,6 +44,7 @@ function App() {
                 show: `/${resource.path}/show/:id`,
                 meta: {
                   canDelete: resource.deletable ?? true,
+                  icon: resource.icon,
                 },
               }))}
               options={{
