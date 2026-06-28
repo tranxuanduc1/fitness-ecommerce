@@ -48,7 +48,7 @@ public class AuthService {
         this.refreshTokenService = refreshTokenService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthTokenResponse adminLogin(AdminLoginRequest request) {
         AdminUser adminUser = adminUserService.getActiveByEmailForAuth(request.email());
         verifyPassword(request.password(), adminUser.getPasswordHash());
@@ -61,7 +61,7 @@ public class AuthService {
         return issueTokens(toAuthenticatedCustomer(customer));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthTokenResponse customerLogin(CustomerLoginRequest request) {
         Customer customer = customerService.getActiveByIdentifierForAuth(request.identifier());
         verifyPassword(request.password(), customer.getPasswordHash());

@@ -2,7 +2,7 @@ import { Admin, Resource, ListGuesser, EditGuesser } from 'react-admin';
 import jsonServerProvider from 'ra-data-json-server';
 
 import { Layout } from "./Layout";
-const dataProvider = jsonServerProvider('https://jsonplaceholder.typicode.com');
+const dataProvider = jsonServerProvider('https://api.restful-api.dev/collections');
 
 export const App = () => <Admin layout={Layout}>
 

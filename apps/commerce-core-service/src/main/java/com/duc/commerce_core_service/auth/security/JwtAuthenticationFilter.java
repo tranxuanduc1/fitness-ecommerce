@@ -2,6 +2,8 @@ package com.duc.commerce_core_service.auth.security;
 
 import com.duc.commerce_core_service.auth.enums.TokenType;
 import com.duc.commerce_core_service.auth.service.JwtService;
+import com.duc.commerce_core_service.common.exception.ErrorCode;
+import com.duc.commerce_core_service.common.exception.UnauthorizedException;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,9 +20,14 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final RestAuthenticationEntryPoint authenticationEntryPoint;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(
+            JwtService jwtService,
+            RestAuthenticationEntryPoint authenticationEntryPoint
+    ) {
         this.jwtService = jwtService;
+        this.authenticationEntryPoint = authenticationEntryPoint;
     }
 
     @Override
@@ -35,19 +42,49 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        Claims claims = jwtService.parseClaims(header.substring(7));
-        if (jwtService.tokenType(claims) != TokenType.ACCESS) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        try {
+            String token = header.substring(7);
 
-        AuthenticatedUser user = jwtService.toAuthenticatedUser(claims);
-        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                user,
-                null,
-                user.grantedAuthorities()
-        );
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-        filterChain.doFilter(request, response);
+            Claims claims = jwtService.parseClaims(token);
+
+            if (jwtService.tokenType(claims) != TokenType.ACCESS) {
+                SecurityContextHolder.clearContext();
+
+                authenticationEntryPoint.handle(
+                        request,
+                        response,
+                        ErrorCode.UNAUTHORIZED,
+                        "Access token required"
+                );
+                return;
+            }
+
+            AuthenticatedUser user = jwtService.toAuthenticatedUser(claims); 
+            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                            user,
+                            null,
+                            user.grantedAuthorities()
+                    );
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            filterChain.doFilter(request, response);
+        } catch (UnauthorizedException ex) {
+            SecurityContextHolder.clearContext();
+
+            authenticationEntryPoint.handle(
+                    request,
+                    response,
+                    ex.getErrorCode(),
+                    ex.getMessage()
+            );
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            SecurityContextHolder.clearContext();
+
+            authenticationEntryPoint.handle(
+                    request,
+                    response,
+                    ErrorCode.UNAUTHORIZED,
+                    "Invalid or expired token"
+            );
+        }
     }
 }

@@ -1,10 +1,14 @@
 package com.duc.commerce_core_service.rbac.bootstrap;
 
+import com.duc.commerce_core_service.rbac.entity.AdminUser;
 import com.duc.commerce_core_service.rbac.entity.Permission;
 import com.duc.commerce_core_service.rbac.entity.Role;
+import com.duc.commerce_core_service.rbac.enums.AdminUserStatus;
+import com.duc.commerce_core_service.rbac.repository.AdminUserRepository;
 import com.duc.commerce_core_service.rbac.repository.PermissionRepository;
 import com.duc.commerce_core_service.rbac.repository.RoleRepository;
 import jakarta.annotation.PostConstruct;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,10 +38,22 @@ public class RbacBootstrap {
 
     private final PermissionRepository permissionRepository;
     private final RoleRepository roleRepository;
+    private final AdminUserRepository adminUserRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AdminBootstrapProperties adminBootstrapProperties;
 
-    public RbacBootstrap(PermissionRepository permissionRepository, RoleRepository roleRepository) {
+    public RbacBootstrap(
+            PermissionRepository permissionRepository,
+            RoleRepository roleRepository,
+            AdminUserRepository adminUserRepository,
+            PasswordEncoder passwordEncoder,
+            AdminBootstrapProperties adminBootstrapProperties
+    ) {
         this.permissionRepository = permissionRepository;
         this.roleRepository = roleRepository;
+        this.adminUserRepository = adminUserRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.adminBootstrapProperties = adminBootstrapProperties;
     }
 
     @PostConstruct
@@ -78,6 +94,14 @@ public class RbacBootstrap {
                 ),
                 permissionMap
         );
+        Role superAdminRole = upsertRole(
+                "SUPER_ADMIN",
+                "Super administrator",
+                permissionMap.keySet(),
+                permissionMap
+        );
+
+        bootstrapAdminUser(superAdminRole);
     }
 
     private Permission createPermission(String code) {
@@ -88,16 +112,29 @@ public class RbacBootstrap {
         return permission;
     }
 
-    private void upsertRole(String roleCode, String roleName, Set<String> permissionCodes, Map<String, Permission> permissionMap) {
-        if (roleRepository.findByRoleCodeAndDeletedAtIsNull(roleCode).isPresent()) {
+    private Role upsertRole(String roleCode, String roleName, Set<String> permissionCodes, Map<String, Permission> permissionMap) {
+        return roleRepository.findByRoleCodeAndDeletedAtIsNull(roleCode).orElseGet(() -> {
+            Role role = new Role();
+            role.setRoleCode(roleCode);
+            role.setName(roleName);
+            role.setDescription(roleName);
+            role.getPermissions().addAll(permissionCodes.stream().map(permissionMap::get).toList());
+            return roleRepository.save(role);
+        });
+    }
+
+    private void bootstrapAdminUser(Role superAdminRole) {
+        if (!adminBootstrapProperties.enabled()
+                || adminUserRepository.existsByEmailIgnoreCase(adminBootstrapProperties.email())) {
             return;
         }
 
-        Role role = new Role();
-        role.setRoleCode(roleCode);
-        role.setName(roleName);
-        role.setDescription(roleName);
-        role.getPermissions().addAll(permissionCodes.stream().map(permissionMap::get).toList());
-        roleRepository.save(role);
+        AdminUser adminUser = new AdminUser();
+        adminUser.setEmail(adminBootstrapProperties.email());
+        adminUser.setFullName(adminBootstrapProperties.fullName());
+        adminUser.setPasswordHash(passwordEncoder.encode(adminBootstrapProperties.password()));
+        adminUser.setStatus(AdminUserStatus.ACTIVE);
+        adminUser.getRoles().add(superAdminRole);
+        adminUserRepository.save(adminUser);
     }
 }

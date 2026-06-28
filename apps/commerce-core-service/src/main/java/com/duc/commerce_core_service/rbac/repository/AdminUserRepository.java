@@ -19,6 +19,8 @@ public interface AdminUserRepository extends JpaRepository<AdminUser, UUID> {
 
     boolean existsByEmailIgnoreCaseAndDeletedAtIsNull(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
     Page<AdminUser> findByDeletedAtIsNull(Pageable pageable);
 
     Page<AdminUser> findByStatusAndDeletedAtIsNull(AdminUserStatus status, Pageable pageable);
