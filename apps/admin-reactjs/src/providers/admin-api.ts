@@ -302,11 +302,11 @@ const buildQuery = ({
   pagination,
   filters,
 }: {
-  pagination?: { current?: number; pageSize?: number };
+  pagination?: { current?: number; currentPage?: number; pageSize?: number };
   filters?: Array<{ field?: string; operator?: string; value?: unknown }>;
 }) => {
   const params = new URLSearchParams();
-  const page = pagination?.current ?? 1;
+  const page = pagination?.currentPage ?? pagination?.current ?? 1;
   const pageSize = pagination?.pageSize ?? 20;
   params.set("page", String(page));
   params.set("page_size", String(pageSize));
@@ -429,7 +429,7 @@ export const dataProvider: DataProvider = {
   getList: async <TData extends BaseRecord = BaseRecord>(params: any) => {
     const query = buildQuery({
       pagination: {
-        current: params.pagination?.current,
+        currentPage: params.pagination?.currentPage,
         pageSize: params.pagination?.pageSize,
       },
       filters: params.filters as Array<{

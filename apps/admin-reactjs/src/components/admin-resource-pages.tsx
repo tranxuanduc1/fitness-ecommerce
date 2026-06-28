@@ -12,6 +12,7 @@ import {
 import {
   type BaseRecord,
   type CrudFilters,
+  useList,
   useCustomMutation,
   useShow,
 } from "@refinedev/core";
@@ -108,6 +109,49 @@ const parseFormValue = (field: ResourceField, value: unknown) => {
   return value;
 };
 
+const getInitialFieldValue = (field: ResourceField, record: any) => {
+  if (!record) return undefined;
+
+  if (field.valueFromRecord) {
+    return field.valueFromRecord(record);
+  }
+
+  const value = record[field.name];
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (field.type === "datetime") {
+    return dayjs(value);
+  }
+
+  return value;
+};
+
+const getRemoteOptionLabel = (field: ResourceField, record: any) => {
+  if (typeof field.optionLabel === "function") {
+    return field.optionLabel(record);
+  }
+
+  if (field.optionLabel) {
+    return String(record?.[field.optionLabel] ?? record?.name ?? record?.id ?? "");
+  }
+
+  return String(record?.name ?? record?.permissionCode ?? record?.roleCode ?? record?.id ?? "");
+};
+
+const getRemoteOptionValue = (field: ResourceField, record: any) => {
+  if (typeof field.optionValue === "function") {
+    return field.optionValue(record);
+  }
+
+  if (field.optionValue) {
+    return record?.[field.optionValue];
+  }
+
+  return record?.id;
+};
+
 const normalizeValues = (fields: ResourceField[], values: Record<string, unknown>) =>
   fields.reduce<Record<string, unknown>>((acc, field) => {
     const parsed = parseFormValue(field, values[field.name]);
@@ -117,24 +161,54 @@ const normalizeValues = (fields: ResourceField[], values: Record<string, unknown
     return acc;
   }, {});
 
-const renderField = (field: ResourceField) => {
+const FieldControl = ({ field }: { field: ResourceField }) => {
+  const shouldLoadRemoteOptions = Boolean(field.optionsResource);
+  const remoteOptionsQuery = useList({
+    resource: field.optionsResource ?? "",
+    pagination: {
+      currentPage: 1,
+      pageSize: 1000,
+    },
+    queryOptions: {
+      enabled: shouldLoadRemoteOptions,
+    },
+  });
+
+  const remoteOptions = useMemo(
+    () =>
+      (remoteOptionsQuery.result.data ?? []).map((record: any) => ({
+        label: getRemoteOptionLabel(field, record),
+        value: getRemoteOptionValue(field, record),
+      })),
+    [field, remoteOptionsQuery.result.data],
+  );
+
+  const options = field.optionsResource ? remoteOptions : field.options;
+
   if (field.type === "select") {
     return (
       <Select
-        options={field.options}
+        options={options}
         placeholder={field.placeholder}
         allowClear
+        showSearch
+        optionFilterProp="label"
         style={{ width: "100%" }}
       />
     );
   }
 
   if (field.type === "multiselect") {
+    const mode = field.optionsResource ? "multiple" : "tags";
+
     return (
       <Select
-        mode="tags"
+        mode={mode}
+        options={options}
         tokenSeparators={[","]}
         placeholder={field.placeholder}
+        showSearch
+        optionFilterProp="label"
         style={{ width: "100%" }}
       />
     );
@@ -241,9 +315,12 @@ const searchToFilters = (
     });
 
 export const ResourceListPage = ({ config }: { config: ResourceConfig }) => {
-  const { tableProps, searchFormProps } = useTable({
+  const { tableProps, searchFormProps, setCurrentPage, setFilters } = useTable({
     resource: config.name,
     syncWithLocation: true,
+    filters: {
+      defaultBehavior: "replace",
+    },
     onSearch: (values: Record<string, unknown>) =>
       searchToFilters(values, config.searchFields ?? []),
   });
@@ -262,7 +339,7 @@ export const ResourceListPage = ({ config }: { config: ResourceConfig }) => {
               {config.searchFields.map((field) => (
                 <Col key={field.name} xs={24} sm={12} md={8} lg={6}>
                   <Form.Item name={field.name} label={field.label} style={{ width: "100%" }}>
-                    {renderField(field)}
+                    <FieldControl field={field} />
                   </Form.Item>
                 </Col>
               ))}
@@ -274,6 +351,8 @@ export const ResourceListPage = ({ config }: { config: ResourceConfig }) => {
                   <Button
                     onClick={() => {
                       searchFormProps.form?.resetFields();
+                      setCurrentPage(1);
+                      setFilters([]);
                       searchFormProps.form?.submit();
                     }}
                   >
@@ -331,16 +410,47 @@ export const ResourceFormPage = ({
 
   const fields = config.formFields ?? [];
   const record = query?.data?.data;
+  const hasPermissionOptions = fields.some((field) => field.optionsResource === "permissions");
+  const permissionsQuery = useList({
+    resource: "permissions",
+    pagination: {
+      currentPage: 1,
+      pageSize: 1000,
+    },
+    queryOptions: {
+      enabled: hasPermissionOptions,
+    },
+  });
+
+  const resolvedFields = useMemo(
+    () =>
+      fields.map((field) => {
+        if (field.optionsResource === "permissions") {
+          const permissionOptions = permissionsQuery.result.data.map((permission: any) => ({
+            label: permission.name ?? permission.permissionCode ?? permission.id,
+            value: permission.id,
+          }));
+
+          return {
+            ...field,
+            options: permissionOptions,
+          };
+        }
+
+        return field;
+      }),
+    [fields, permissionsQuery.result.data],
+  );
 
   const normalizedInitialValues = useMemo(() => {
     if (!record) return undefined;
-    return fields.reduce<Record<string, unknown>>((acc, field) => {
-      const value = record[field.name];
+    return resolvedFields.reduce<Record<string, unknown>>((acc, field) => {
+      const value = getInitialFieldValue(field, record);
       if (value === undefined || value === null) return acc;
-      acc[field.name] = field.type === "datetime" ? dayjs(value) : value;
+      acc[field.name] = value;
       return acc;
     }, {});
-  }, [fields, record]);
+  }, [record, resolvedFields]);
 
   return (
     <Form
@@ -348,12 +458,12 @@ export const ResourceFormPage = ({
       initialValues={mode === "edit" ? normalizedInitialValues : undefined}
       layout="vertical"
       onFinish={async (values) => {
-        const payload = normalizeValues(fields, values as Record<string, unknown>);
+        const payload = normalizeValues(resolvedFields, values as Record<string, unknown>);
         await formProps.onFinish?.(payload as any);
       }}
     >
       <Card title={config.label} loading={formLoading}>
-        {fields.map((field) => (
+        {resolvedFields.map((field) => (
           <Form.Item
             key={field.name}
             label={field.label}
@@ -362,7 +472,7 @@ export const ResourceFormPage = ({
             extra={field.help}
             valuePropName={field.type === "switch" ? "checked" : undefined}
           >
-            {renderField(field)}
+            <FieldControl field={field} />
           </Form.Item>
         ))}
         <Button type="primary" {...saveButtonProps}>

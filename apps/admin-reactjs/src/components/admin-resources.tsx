@@ -42,6 +42,10 @@ export type ResourceField = {
   placeholder?: string;
   help?: string;
   options?: ResourceOption[];
+  optionsResource?: string;
+  optionLabel?: string | ((record: any) => string);
+  optionValue?: string | ((record: any) => string | number | boolean);
+  valueFromRecord?: (record: any) => unknown;
 };
 
 export type ResourceColumn = {
@@ -188,7 +192,14 @@ export const resourceConfigs: ResourceConfig[] = [
     deletable: true,
     searchFields: [
       { name: "keyword", label: "Keyword", type: "input" },
-      { name: "productId", label: "Product ID", type: "input" },
+      {
+        name: "productId",
+        label: "Product ID",
+        type: "select",
+        optionsResource: "products-commercial",
+        optionLabel: "productCode",
+        optionValue: "id",
+      },
       {
         name: "status",
         label: "Status",
@@ -197,7 +208,15 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "productId", label: "Product ID", type: "input", required: true },
+      {
+        name: "productId",
+        label: "Product ID",
+        type: "select",
+        required: true,
+        optionsResource: "products-commercial",
+        optionLabel: "productCode",
+        optionValue: "id",
+      },
       { name: "skuCode", label: "SKU code", type: "input", required: true },
       { name: "name", label: "Name", type: "input", required: true },
       { name: "barcode", label: "Barcode", type: "input" },
@@ -280,7 +299,15 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "skuId", label: "SKU ID", type: "input", required: true },
+      {
+        name: "skuId",
+        label: "SKU ID",
+        type: "select",
+        required: true,
+        optionsResource: "skus",
+        optionLabel: "skuCode",
+        optionValue: "id",
+      },
       { name: "warehouseCode", label: "Warehouse Code", type: "input" },
       { name: "d365Stock", label: "D365 Stock", type: "number" },
       { name: "reservedStock", label: "Reserved Stock", type: "number" },
@@ -308,7 +335,14 @@ export const resourceConfigs: ResourceConfig[] = [
     editable: true,
     deletable: true,
     searchFields: [
-      { name: "skuId", label: "SKU ID", type: "input" },
+      {
+        name: "skuId",
+        label: "SKU ID",
+        type: "select",
+        optionsResource: "skus",
+        optionLabel: "skuCode",
+        optionValue: "id",
+      },
       { name: "ruleName", label: "Rule Name", type: "input" },
       {
         name: "status",
@@ -318,7 +352,15 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "skuId", label: "SKU ID", type: "input", required: true },
+      {
+        name: "skuId",
+        label: "SKU ID",
+        type: "select",
+        required: true,
+        optionsResource: "skus",
+        optionLabel: "skuCode",
+        optionValue: "id",
+      },
       { name: "ruleName", label: "Rule Name", type: "input", required: true },
       { name: "safetyStock", label: "Safety Stock", type: "number" },
       { name: "campaignReservedStock", label: "Campaign Reserved Stock", type: "number" },
@@ -417,11 +459,26 @@ export const resourceConfigs: ResourceConfig[] = [
     editable: true,
     deletable: true,
     searchFields: [
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "receiverPhone", label: "Receiver Phone", type: "input" },
     ],
     formFields: [
-      { name: "customerId", label: "Customer ID", type: "input", required: true },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        required: true,
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "receiverName", label: "Receiver Name", type: "input", required: true },
       { name: "receiverPhone", label: "Receiver Phone", type: "input", required: true },
       { name: "province", label: "Province", type: "input" },
@@ -498,15 +555,44 @@ export const resourceConfigs: ResourceConfig[] = [
     creatable: true,
     deletable: false,
     formFields: [
-      { name: "cartId", label: "Cart ID", type: "input", required: true },
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "cartId",
+        label: "Cart ID",
+        type: "select",
+        required: true,
+        optionsResource: "carts",
+        optionLabel: "id",
+        optionValue: "id",
+      },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "shippingFee", label: "Shipping Fee", type: "number" },
       { name: "installFee", label: "Install Fee", type: "number" },
       { name: "expiresAt", label: "Expires At", type: "datetime" },
     ],
     searchFields: [
-      { name: "cartId", label: "Cart ID", type: "input" },
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "cartId",
+        label: "Cart ID",
+        type: "select",
+        optionsResource: "carts",
+        optionLabel: "id",
+        optionValue: "id",
+      },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       {
         name: "status",
         label: "Status",
@@ -574,7 +660,14 @@ export const resourceConfigs: ResourceConfig[] = [
     editable: true,
     deletable: false,
     searchFields: [
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "phone", label: "Phone", type: "input" },
       { name: "email", label: "Email", type: "input" },
       { name: "showroomCode", label: "Showroom Code", type: "input" },
@@ -592,7 +685,14 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "fullName", label: "Full name", type: "input", required: true },
       { name: "phone", label: "Phone", type: "input", required: true },
       { name: "email", label: "Email", type: "input" },
@@ -656,10 +756,24 @@ export const resourceConfigs: ResourceConfig[] = [
     editable: true,
     deletable: false,
     searchFields: [
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "phone", label: "Phone", type: "input" },
       { name: "email", label: "Email", type: "input" },
-      { name: "productCode", label: "Product Code", type: "input" },
+      {
+        name: "productCode",
+        label: "Product Code",
+        type: "select",
+        optionsResource: "products-commercial",
+        optionLabel: "productCode",
+        optionValue: "productCode",
+      },
       {
         name: "status",
         label: "Status",
@@ -668,11 +782,25 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "customerId", label: "Customer ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
       { name: "fullName", label: "Full name", type: "input", required: true },
       { name: "phone", label: "Phone", type: "input", required: true },
       { name: "email", label: "Email", type: "input" },
-      { name: "productCode", label: "Product Code", type: "input" },
+      {
+        name: "productCode",
+        label: "Product Code",
+        type: "select",
+        optionsResource: "products-commercial",
+        optionLabel: "productCode",
+        optionValue: "productCode",
+      },
       { name: "message", label: "Message", type: "textarea" },
       { name: "utmSource", label: "UTM Source", type: "input" },
       { name: "utmMedium", label: "UTM Medium", type: "input" },
@@ -799,7 +927,14 @@ export const resourceConfigs: ResourceConfig[] = [
     editable: true,
     deletable: true,
     searchFields: [
-      { name: "promotionId", label: "Promotion ID", type: "input" },
+      {
+        name: "promotionId",
+        label: "Promotion ID",
+        type: "select",
+        optionsResource: "promotions",
+        optionLabel: "promotionCode",
+        optionValue: "id",
+      },
       {
         name: "status",
         label: "Status",
@@ -808,7 +943,14 @@ export const resourceConfigs: ResourceConfig[] = [
       },
     ],
     formFields: [
-      { name: "promotionId", label: "Promotion ID", type: "input" },
+      {
+        name: "promotionId",
+        label: "Promotion ID",
+        type: "select",
+        optionsResource: "promotions",
+        optionLabel: "promotionCode",
+        optionValue: "id",
+      },
       { name: "couponCode", label: "Coupon code", type: "input", required: true },
       { name: "totalQuota", label: "Total Quota", type: "number" },
       { name: "perCustomerLimit", label: "Per Customer Limit", type: "number" },
@@ -855,16 +997,65 @@ export const resourceConfigs: ResourceConfig[] = [
     deletable: false,
     formFields: [
       { name: "couponCode", label: "Coupon Code", type: "input", required: true },
-      { name: "customerId", label: "Customer ID", type: "input" },
-      { name: "cartId", label: "Cart ID", type: "input" },
-      { name: "checkoutSessionId", label: "Checkout Session ID", type: "input" },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
+      {
+        name: "cartId",
+        label: "Cart ID",
+        type: "select",
+        optionsResource: "carts",
+        optionLabel: "id",
+        optionValue: "id",
+      },
+      {
+        name: "checkoutSessionId",
+        label: "Checkout Session ID",
+        type: "select",
+        optionsResource: "checkout-sessions",
+        optionLabel: "sessionCode",
+        optionValue: "id",
+      },
       { name: "usedAmount", label: "Used Amount", type: "number" },
     ],
     searchFields: [
-      { name: "couponId", label: "Coupon ID", type: "input" },
-      { name: "customerId", label: "Customer ID", type: "input" },
-      { name: "cartId", label: "Cart ID", type: "input" },
-      { name: "checkoutSessionId", label: "Checkout Session ID", type: "input" },
+      {
+        name: "couponId",
+        label: "Coupon ID",
+        type: "select",
+        optionsResource: "coupons",
+        optionLabel: "couponCode",
+        optionValue: "id",
+      },
+      {
+        name: "customerId",
+        label: "Customer ID",
+        type: "select",
+        optionsResource: "customers",
+        optionLabel: "fullName",
+        optionValue: "id",
+      },
+      {
+        name: "cartId",
+        label: "Cart ID",
+        type: "select",
+        optionsResource: "carts",
+        optionLabel: "id",
+        optionValue: "id",
+      },
+      {
+        name: "checkoutSessionId",
+        label: "Checkout Session ID",
+        type: "select",
+        optionsResource: "checkout-sessions",
+        optionLabel: "sessionCode",
+        optionValue: "id",
+      },
     ],
     listColumns: [
       { title: "ID", dataIndex: "id" },
@@ -884,9 +1075,26 @@ export const resourceConfigs: ResourceConfig[] = [
     parent: "marketing",
     creatable: true,
     deletable: false,
-    searchFields: [{ name: "promotionId", label: "Promotion ID", type: "input" }],
+    searchFields: [
+      {
+        name: "promotionId",
+        label: "Promotion ID",
+        type: "select",
+        optionsResource: "promotions",
+        optionLabel: "promotionCode",
+        optionValue: "id",
+      },
+    ],
     formFields: [
-      { name: "promotionId", label: "Promotion ID", type: "input", required: true },
+      {
+        name: "promotionId",
+        label: "Promotion ID",
+        type: "select",
+        required: true,
+        optionsResource: "promotions",
+        optionLabel: "promotionCode",
+        optionValue: "id",
+      },
       {
         name: "targetScope",
         label: "Target Scope",
@@ -927,7 +1135,9 @@ export const resourceConfigs: ResourceConfig[] = [
         name: "roleIds",
         label: "Role IDs",
         type: "multiselect",
-        help: "Comma-separated role UUIDs are accepted.",
+        optionsResource: "roles",
+        optionLabel: "roleCode",
+        optionValue: "id",
       },
     ],
     listColumns: [
@@ -963,6 +1173,7 @@ export const resourceConfigs: ResourceConfig[] = [
     icon: <LockOutlined />,
     parent: "administration",
     creatable: true,
+    editable: true,
     deletable: true,
     searchFields: [{ name: "keyword", label: "Keyword", type: "input" }],
     formFields: [
@@ -973,6 +1184,8 @@ export const resourceConfigs: ResourceConfig[] = [
         name: "permissionIds",
         label: "Permission IDs",
         type: "multiselect",
+        optionsResource: "permissions",
+        valueFromRecord: (record) => (record?.permissions ?? []).map((permission: any) => permission.id),
       },
     ],
     listColumns: [
