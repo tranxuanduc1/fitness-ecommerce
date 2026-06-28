@@ -16,7 +16,7 @@ import routerProvider, {
 import { App as AntdApp } from "antd";
 import { BrowserRouter, Outlet, Route, Routes } from "react-router";
 import { ResourceFormPage, ResourceListPage, ResourceShowPage } from "./components/admin-resource-pages";
-import { resourceConfigs } from "./components/admin-resources";
+import { menuCategoryConfigs, resourceConfigs } from "./components/admin-resources";
 import { Header } from "./components/header";
 import { ColorModeContextProvider } from "./contexts/color-mode";
 import { Login } from "./pages/login";
@@ -36,17 +36,27 @@ function App() {
               notificationProvider={useNotificationProvider}
               routerProvider={routerProvider}
               authProvider={authProvider}
-              resources={resourceConfigs.map((resource) => ({
-                name: resource.name,
-                list: `/${resource.path}`,
-                create: resource.creatable ? `/${resource.path}/create` : undefined,
-                edit: resource.editable ? `/${resource.path}/edit/:id` : undefined,
-                show: `/${resource.path}/show/:id`,
-                meta: {
-                  canDelete: resource.deletable ?? true,
-                  icon: resource.icon,
-                },
-              }))}
+              resources={[
+                ...menuCategoryConfigs.map((category) => ({
+                  name: category.name,
+                  meta: {
+                    label: category.label,
+                    icon: category.icon,
+                  },
+                })),
+                ...resourceConfigs.map((resource) => ({
+                  name: resource.name,
+                  list: `/${resource.path}`,
+                  create: resource.creatable ? `/${resource.path}/create` : undefined,
+                  edit: resource.editable ? `/${resource.path}/edit/:id` : undefined,
+                  show: `/${resource.path}/show/:id`,
+                  meta: {
+                    canDelete: resource.deletable ?? true,
+                    icon: resource.icon,
+                    parent: resource.parent,
+                  },
+                })),
+              ]}
               options={{
                 syncWithLocation: true,
                 warnWhenUnsavedChanges: true,
