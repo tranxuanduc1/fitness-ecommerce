@@ -769,10 +769,7 @@ export const resourceConfigs: ResourceConfig[] = [
       {
         name: "productCode",
         label: "Product Code",
-        type: "select",
-        optionsResource: "products-commercial",
-        optionLabel: "productCode",
-        optionValue: "productCode",
+        type: "input",
       },
       {
         name: "status",
@@ -796,10 +793,7 @@ export const resourceConfigs: ResourceConfig[] = [
       {
         name: "productCode",
         label: "Product Code",
-        type: "select",
-        optionsResource: "products-commercial",
-        optionLabel: "productCode",
-        optionValue: "productCode",
+        type: "input",
       },
       { name: "message", label: "Message", type: "textarea" },
       { name: "utmSource", label: "UTM Source", type: "input" },

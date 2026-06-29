@@ -161,7 +161,13 @@ const normalizeValues = (fields: ResourceField[], values: Record<string, unknown
     return acc;
   }, {});
 
-const FieldControl = ({ field }: { field: ResourceField }) => {
+const FieldControl = ({
+  field,
+  ...controlProps
+}: {
+  field: ResourceField;
+  [key: string]: any;
+}) => {
   const shouldLoadRemoteOptions = Boolean(field.optionsResource);
   const remoteOptionsQuery = useList({
     resource: field.optionsResource ?? "",
@@ -188,6 +194,7 @@ const FieldControl = ({ field }: { field: ResourceField }) => {
   if (field.type === "select") {
     return (
       <Select
+        {...controlProps}
         options={options}
         placeholder={field.placeholder}
         allowClear
@@ -203,6 +210,7 @@ const FieldControl = ({ field }: { field: ResourceField }) => {
 
     return (
       <Select
+        {...controlProps}
         mode={mode}
         options={options}
         tokenSeparators={[","]}
@@ -215,26 +223,26 @@ const FieldControl = ({ field }: { field: ResourceField }) => {
   }
 
   if (field.type === "textarea") {
-    return <TextArea rows={4} placeholder={field.placeholder} />;
+    return <TextArea {...controlProps} rows={4} placeholder={field.placeholder} />;
   }
 
   if (field.type === "number") {
-    return <InputNumber style={{ width: "100%" }} placeholder={field.placeholder} />;
+    return <InputNumber {...controlProps} style={{ width: "100%" }} placeholder={field.placeholder} />;
   }
 
   if (field.type === "datetime") {
-    return <DatePicker showTime style={{ width: "100%" }} placeholder={field.placeholder} />;
+    return <DatePicker {...controlProps} showTime style={{ width: "100%" }} placeholder={field.placeholder} />;
   }
 
   if (field.type === "password") {
-    return <Input.Password placeholder={field.placeholder} />;
+    return <Input.Password {...controlProps} placeholder={field.placeholder} />;
   }
 
   if (field.type === "switch") {
-    return <Switch />;
+    return <Switch {...controlProps} />;
   }
 
-  return <Input placeholder={field.placeholder} />;
+  return <Input {...controlProps} placeholder={field.placeholder} />;
 };
 
 const renderColumn = (column: ResourceColumn, record: any) => {
@@ -442,20 +450,9 @@ export const ResourceFormPage = ({
     [fields, permissionsQuery.result.data],
   );
 
-  const normalizedInitialValues = useMemo(() => {
-    if (!record) return undefined;
-    return resolvedFields.reduce<Record<string, unknown>>((acc, field) => {
-      const value = getInitialFieldValue(field, record);
-      if (value === undefined || value === null) return acc;
-      acc[field.name] = value;
-      return acc;
-    }, {});
-  }, [record, resolvedFields]);
-
   return (
     <Form
       {...formProps}
-      initialValues={mode === "edit" ? normalizedInitialValues : undefined}
       layout="vertical"
       onFinish={async (values) => {
         const payload = normalizeValues(resolvedFields, values as Record<string, unknown>);
