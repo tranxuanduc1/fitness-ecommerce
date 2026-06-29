@@ -13,9 +13,9 @@ spring:
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:localhost}
     port: ${SPRING_RABBITMQ_PORT:5672}
-    username: ${SPRING_RABBITMQ_USERNAME:guest}
-    password: ${SPRING_RABBITMQ_PASSWORD:guest}
-    virtual-host: ${SPRING_RABBITMQ_VHOST:/}
+    username: ${SPRING_RABBITMQ_USERNAME:fitness}
+    password: ${SPRING_RABBITMQ_PASSWORD:fitness}
+    virtual-host: ${SPRING_RABBITMQ_VHOST:fitness_ecommerce}
 
 server:
   port: ${SERVER_PORT:8081}
@@ -46,5 +46,6 @@ app:
     rabbitmq:
       enabled: ${APP_RABBITMQ_EVENTS_ENABLED:true}
       exchange: ${APP_RABBITMQ_EVENTS_EXCHANGE:commerce.domain.events}
+      queue: ${APP_RABBITMQ_EVENTS_QUEUE:commerce.domain.events.queue}
       routing-key-prefix: ${APP_RABBITMQ_EVENTS_ROUTING_PREFIX:commerce}
       declare-topology: ${APP_RABBITMQ_DECLARE_TOPOLOGY:true}

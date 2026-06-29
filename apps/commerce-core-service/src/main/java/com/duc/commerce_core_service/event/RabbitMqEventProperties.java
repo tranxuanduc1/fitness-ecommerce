@@ -6,6 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record RabbitMqEventProperties(
         boolean enabled,
         String exchange,
+        String queue,
         String routingKeyPrefix,
         boolean declareTopology
 ) {

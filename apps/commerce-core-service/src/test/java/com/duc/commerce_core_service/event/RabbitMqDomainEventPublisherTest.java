@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessagePostProcessor;
+import org.springframework.amqp.core.Binding;
+import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -33,6 +35,7 @@ class RabbitMqDomainEventPublisherTest {
         RabbitMqEventProperties properties = new RabbitMqEventProperties(
                 true,
                 "commerce.domain.events",
+                "commerce.domain.events.queue",
                 "commerce",
                 true
         );
@@ -74,6 +77,7 @@ class RabbitMqDomainEventPublisherTest {
         RabbitMqEventProperties properties = new RabbitMqEventProperties(
                 true,
                 "commerce.domain.events",
+                "commerce.domain.events.queue",
                 "commerce",
                 true
         );
@@ -118,12 +122,19 @@ class RabbitMqDomainEventPublisherTest {
                 .withPropertyValues(
                         "app.messaging.rabbitmq.enabled=true",
                         "app.messaging.rabbitmq.exchange=commerce.domain.events",
+                        "app.messaging.rabbitmq.queue=commerce.domain.events.queue",
                         "app.messaging.rabbitmq.routing-key-prefix=commerce",
                         "app.messaging.rabbitmq.declare-topology=true"
                 )
                 .run(context -> {
                     assertInstanceOf(RabbitMqDomainEventPublisher.class, context.getBean(DomainEventPublisher.class));
                     assertInstanceOf(TopicExchange.class, context.getBean(TopicExchange.class));
+                    Queue queue = context.getBean(Queue.class);
+                    Binding binding = context.getBean(Binding.class);
+
+                    assertEquals("commerce.domain.events.queue", queue.getName());
+                    assertEquals("commerce.domain.events", binding.getExchange());
+                    assertEquals("commerce.#", binding.getRoutingKey());
                 });
     }
 
@@ -133,6 +144,7 @@ class RabbitMqDomainEventPublisherTest {
                 .withPropertyValues(
                         "app.messaging.rabbitmq.enabled=false",
                         "app.messaging.rabbitmq.exchange=commerce.domain.events",
+                        "app.messaging.rabbitmq.queue=commerce.domain.events.queue",
                         "app.messaging.rabbitmq.routing-key-prefix=commerce",
                         "app.messaging.rabbitmq.declare-topology=true"
                 )
