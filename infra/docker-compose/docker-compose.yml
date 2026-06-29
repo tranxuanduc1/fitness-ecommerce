@@ -8,6 +8,8 @@ services:
     image: fitness-ecommerce/commerce-core-service:local
     container_name: fitness-ecommerce-commerce-core-service
     restart: unless-stopped
+    env_file:
+      - ../../apps/commerce-core-service/.env
     environment:
       SERVER_PORT: 8081
       SPRING_PROFILES_ACTIVE: docker

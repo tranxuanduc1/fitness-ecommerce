@@ -3,6 +3,7 @@
 JAVA_HOME := /usr/lib/jvm/java-21-openjdk
 SPRING_DATASOURCE_URL := jdbc:postgresql://localhost:5432/commerce_core_db
 COMPOSE_FILE := infra/docker-compose/docker-compose.yml
+
 data-start:
 	docker compose -f infra/docker-compose/docker-compose.yml start postgres adminer
 
@@ -15,10 +16,10 @@ message-broker-start:
 	docker compose -f infra/docker-compose/docker-compose.yml start redis rabbitmq
 
 commerce-core-test:
-	cd apps/commerce-core-service && JAVA_HOME=$(JAVA_HOME) SPRING_DATASOURCE_URL=$(SPRING_DATASOURCE_URL) ./gradlew clean test --no-daemon
+	cd apps/commerce-core-service && set -a && . ./.env && set +a && JAVA_HOME=$(JAVA_HOME) ./gradlew clean test --no-daemon
 
 commerce-core-dev:
-	cd apps/commerce-core-service && JAVA_HOME=$(JAVA_HOME) SPRING_DATASOURCE_URL=$(SPRING_DATASOURCE_URL) ./gradlew bootRun --no-daemon
+	cd apps/commerce-core-service && set -a && . ./.env && set +a && JAVA_HOME=$(JAVA_HOME) ./gradlew bootRun --no-daemon
 
 commerce-core-build:
 	docker compose -f $(COMPOSE_FILE) build commerce-core-service
