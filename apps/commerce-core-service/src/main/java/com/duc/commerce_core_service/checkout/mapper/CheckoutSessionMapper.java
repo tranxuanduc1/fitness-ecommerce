@@ -2,6 +2,7 @@ package com.duc.commerce_core_service.checkout.mapper;
 
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionItemResponse;
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionResponse;
+import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionAddressResponse;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSessionItem;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,7 @@ public class CheckoutSessionMapper {
                 session.getInstallFee(),
                 session.getTotalAmount(),
                 session.getCouponCode(),
+                toAddressResponse(session),
                 session.getReservedUntil(),
                 session.getExpiresAt(),
                 items.stream().map(this::toItemResponse).toList(),
@@ -46,6 +48,27 @@ public class CheckoutSessionMapper {
                 item.getLineTotal(),
                 item.getCreatedAt(),
                 item.getUpdatedAt()
+        );
+    }
+
+    private CheckoutSessionAddressResponse toAddressResponse(CheckoutSession session) {
+        if (session.getShippingAddressId() == null
+                && session.getReceiverName() == null
+                && session.getReceiverPhone() == null
+                && session.getProvince() == null
+                && session.getDistrict() == null
+                && session.getWard() == null
+                && session.getAddressLine() == null) {
+            return null;
+        }
+        return new CheckoutSessionAddressResponse(
+                session.getShippingAddressId(),
+                session.getReceiverName(),
+                session.getReceiverPhone(),
+                session.getProvince(),
+                session.getDistrict(),
+                session.getWard(),
+                session.getAddressLine()
         );
     }
 }

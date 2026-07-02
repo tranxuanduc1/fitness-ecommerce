@@ -1,6 +1,7 @@
 package com.duc.commerce_core_service.event;
 
 import com.duc.commerce_core_service.booking.entity.Booking;
+import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionAddressResponse;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
 import com.duc.commerce_core_service.inventory.entity.InventorySnapshot;
 import com.duc.commerce_core_service.lead.entity.Lead;
@@ -90,7 +91,7 @@ public class CommerceEventFactory {
                 new CheckoutPreparedData(session.getId(), session.getCart().getId(),
                         session.getCustomer() == null ? null : session.getCustomer().getId(), itemCount,
                         session.getSubtotalAmount(), session.getDiscountAmount(), session.getShippingFee(),
-                        session.getInstallFee(), session.getTotalAmount(), "VND", session.getExpiresAt()));
+                        session.getInstallFee(), session.getTotalAmount(), "VND", shippingAddress(session), session.getExpiresAt()));
     }
 
     public DomainEvent leadCreated(Lead lead) {
@@ -125,6 +126,27 @@ public class CommerceEventFactory {
                 correlationId, idempotencyKey, data);
     }
 
+    private CheckoutSessionAddressResponse shippingAddress(CheckoutSession session) {
+        if (session.getShippingAddressId() == null
+                && session.getReceiverName() == null
+                && session.getReceiverPhone() == null
+                && session.getProvince() == null
+                && session.getDistrict() == null
+                && session.getWard() == null
+                && session.getAddressLine() == null) {
+            return null;
+        }
+        return new CheckoutSessionAddressResponse(
+                session.getShippingAddressId(),
+                session.getReceiverName(),
+                session.getReceiverPhone(),
+                session.getProvince(),
+                session.getDistrict(),
+                session.getWard(),
+                session.getAddressLine()
+        );
+    }
+
     private OffsetDateTime now() {
         return OffsetDateTime.now(clock);
     }
@@ -145,6 +167,7 @@ public class CommerceEventFactory {
     public record CheckoutPreparedData(UUID checkoutSessionId, UUID cartId, UUID customerId, int itemCount,
                                        BigDecimal subtotal, BigDecimal discountTotal, BigDecimal shippingFee,
                                        BigDecimal installFee, BigDecimal grandTotal, String currency,
+                                       CheckoutSessionAddressResponse shippingAddress,
                                        OffsetDateTime expiresAt) {}
     public record LeadCreatedData(UUID leadId, String fullName, String phone, String email, String productSku,
                                   String source, UtmData utm) {}

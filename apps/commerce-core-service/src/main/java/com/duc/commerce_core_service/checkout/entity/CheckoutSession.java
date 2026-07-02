@@ -54,6 +54,27 @@ public class CheckoutSession extends BaseEntity {
     @Column(name = "coupon_code", length = 100)
     private String couponCode;
 
+    @Column(name = "shipping_address_id")
+    private java.util.UUID shippingAddressId;
+
+    @Column(name = "receiver_name", length = 255)
+    private String receiverName;
+
+    @Column(name = "receiver_phone", length = 30)
+    private String receiverPhone;
+
+    @Column(name = "province")
+    private String province;
+
+    @Column(name = "district")
+    private String district;
+
+    @Column(name = "ward")
+    private String ward;
+
+    @Column(name = "address_line", columnDefinition = "TEXT")
+    private String addressLine;
+
     @Column(name = "reserved_until")
     private OffsetDateTime reservedUntil;
 

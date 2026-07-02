@@ -19,6 +19,8 @@ public record PrepareCheckoutRequest(
 
         UUID customerId,
 
+        UUID addressId,
+
         @PositiveOrZero(message = "Shipping fee must be zero or greater")
         BigDecimal shippingFee,
 

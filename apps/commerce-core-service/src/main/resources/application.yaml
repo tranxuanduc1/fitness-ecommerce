@@ -49,3 +49,5 @@ app:
       queue: ${APP_RABBITMQ_EVENTS_QUEUE:commerce.domain.events.queue}
       routing-key-prefix: ${APP_RABBITMQ_EVENTS_ROUTING_PREFIX:commerce}
       declare-topology: ${APP_RABBITMQ_DECLARE_TOPOLOGY:true}
+  internal-api:
+    token: ${APP_INTERNAL_API_TOKEN:change-me-internal-token}

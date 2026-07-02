@@ -17,6 +17,7 @@ import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import com.duc.commerce_core_service.common.pagination.PaginationProperties;
+import com.duc.commerce_core_service.customer.service.CustomerAddressService;
 import com.duc.commerce_core_service.customer.service.CustomerService;
 import com.duc.commerce_core_service.inventory.repository.InventorySnapshotRepository;
 import com.duc.commerce_core_service.inventory.service.AvailabilityService;
@@ -58,6 +59,7 @@ class CheckoutSessionServiceTest {
     @Mock private CheckoutSessionItemRepository itemRepository;
     @Mock private CartService cartService;
     @Mock private CustomerService customerService;
+    @Mock private CustomerAddressService customerAddressService;
     @Mock private AvailabilityService availabilityService;
     @Mock private InventorySnapshotRepository inventorySnapshotRepository;
     @Mock private StockReservationService stockReservationService;
@@ -79,7 +81,8 @@ class CheckoutSessionServiceTest {
                 stockReservationService,
                 mapper,
                 new PaginationHelper(new PaginationProperties(20, 100)),
-                eventPublisher
+                eventPublisher,
+                customerAddressService
         );
     }
 
@@ -234,6 +237,7 @@ class CheckoutSessionServiceTest {
                 key,
                 cartId,
                 null,
+                null,
                 shippingFee,
                 BigDecimal.ZERO,
                 null
@@ -255,6 +259,7 @@ class CheckoutSessionServiceTest {
         String canonicalRequest = String.join("|",
                 request.cartId().toString(),
                 request.customerId() == null ? "" : request.customerId().toString(),
+                request.addressId() == null ? "" : request.addressId().toString(),
                 canonicalAmount(request.shippingFee()),
                 canonicalAmount(request.installFee()),
                 request.expiresAt() == null ? "" : request.expiresAt().toInstant().toString()
@@ -325,6 +330,7 @@ class CheckoutSessionServiceTest {
                 session.getInstallFee(),
                 session.getTotalAmount(),
                 session.getCouponCode(),
+                null,
                 session.getReservedUntil(),
                 session.getExpiresAt(),
                 List.of(),

@@ -215,6 +215,31 @@ public class CustomerAddressService {
         validateAddress(address);
     }
 
+    @Transactional(readOnly = true)
+    public CustomerAddress resolveForCheckout(UUID addressId, UUID customerId) {
+        if (addressId != null) {
+            CustomerAddress address = findActiveById(addressId);
+            if (customerId == null) {
+                throw new BusinessException(ErrorCode.VALIDATION_ERROR, "Customer context is required when addressId is provided");
+            }
+            if (!address.getCustomer().getId().equals(customerId)) {
+                throw new BusinessException(ErrorCode.CUSTOMER_ADDRESS_NOT_FOUND, "Address does not belong to customer: " + customerId);
+            }
+            validateAddress(address);
+            return address;
+        }
+        if (customerId == null) {
+            return null;
+        }
+        CustomerAddress defaultAddress = repository.findByCustomerIdAndDefaultAddressTrueAndDeletedAtIsNull(customerId)
+                .orElse(null);
+        if (defaultAddress == null) {
+            return null;
+        }
+        validateAddress(defaultAddress);
+        return defaultAddress;
+    }
+
     CustomerAddress findActiveById(UUID id) {
         return repository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException(

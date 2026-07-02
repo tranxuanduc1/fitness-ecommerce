@@ -11,6 +11,8 @@ import com.duc.commerce_core_service.product.enums.ProductCommercialSource;
 import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.service.ProductCommercialService;
 import com.duc.commerce_core_service.auth.service.JwtService;
+import com.duc.commerce_core_service.auth.security.RestAccessDeniedHandler;
+import com.duc.commerce_core_service.auth.security.RestAuthenticationEntryPoint;
 import com.duc.commerce_core_service.auth.security.SecurityConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,12 @@ class ProductCommercialControllerTest {
 
     @MockBean
     private JwtService jwtService;
+
+    @MockBean
+    private RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
+    @MockBean
+    private RestAccessDeniedHandler restAccessDeniedHandler;
 
     @Test
     void createReturnsCreatedProduct() throws Exception {

@@ -19,6 +19,7 @@ public record CheckoutSessionResponse(
         BigDecimal installFee,
         BigDecimal totalAmount,
         String couponCode,
+        CheckoutSessionAddressResponse shippingAddress,
         OffsetDateTime reservedUntil,
         OffsetDateTime expiresAt,
         List<CheckoutSessionItemResponse> items,

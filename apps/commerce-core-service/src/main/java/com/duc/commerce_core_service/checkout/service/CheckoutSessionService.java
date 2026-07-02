@@ -7,6 +7,9 @@ import com.duc.commerce_core_service.checkout.dto.request.CheckoutSessionSearchR
 import com.duc.commerce_core_service.checkout.dto.request.CreateCheckoutSessionRequest;
 import com.duc.commerce_core_service.checkout.dto.request.PrepareCheckoutRequest;
 import com.duc.commerce_core_service.checkout.dto.request.ReserveCheckoutSessionRequest;
+import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionAddressResponse;
+import com.duc.commerce_core_service.checkout.dto.response.InternalCheckoutOrderItemResponse;
+import com.duc.commerce_core_service.checkout.dto.response.InternalCheckoutOrderSnapshotResponse;
 import com.duc.commerce_core_service.checkout.dto.response.CheckoutSessionResponse;
 import com.duc.commerce_core_service.checkout.entity.CheckoutPrepareRequest;
 import com.duc.commerce_core_service.checkout.entity.CheckoutSession;
@@ -20,7 +23,9 @@ import com.duc.commerce_core_service.checkout.repository.CheckoutSessionReposito
 import com.duc.commerce_core_service.common.exception.BusinessException;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
+import com.duc.commerce_core_service.customer.entity.CustomerAddress;
 import com.duc.commerce_core_service.customer.entity.Customer;
+import com.duc.commerce_core_service.customer.service.CustomerAddressService;
 import com.duc.commerce_core_service.customer.service.CustomerService;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
 import com.duc.commerce_core_service.inventory.repository.InventorySnapshotRepository;
@@ -67,6 +72,7 @@ public class CheckoutSessionService {
     private final ApplicationEventPublisher eventPublisher;
     private final DomainEventPublisher domainEventPublisher;
     private final CommerceEventFactory commerceEventFactory;
+    private final CustomerAddressService customerAddressService;
 
     @Autowired
     public CheckoutSessionService(
@@ -82,7 +88,8 @@ public class CheckoutSessionService {
             PaginationHelper paginationHelper,
             ApplicationEventPublisher eventPublisher,
             DomainEventPublisher domainEventPublisher,
-            CommerceEventFactory commerceEventFactory
+            CommerceEventFactory commerceEventFactory,
+            CustomerAddressService customerAddressService
     ) {
         this.paginationHelper = paginationHelper;
         this.repository = repository;
@@ -97,6 +104,7 @@ public class CheckoutSessionService {
         this.eventPublisher = eventPublisher;
         this.domainEventPublisher = domainEventPublisher;
         this.commerceEventFactory = commerceEventFactory;
+        this.customerAddressService = customerAddressService;
     }
 
     public CheckoutSessionService(
@@ -110,20 +118,21 @@ public class CheckoutSessionService {
             StockReservationService stockReservationService,
             CheckoutSessionMapper mapper,
             PaginationHelper paginationHelper,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            CustomerAddressService customerAddressService
     ) {
         this(repository, prepareRequestRepository, itemRepository, cartService, customerService, availabilityService,
-                inventorySnapshotRepository, stockReservationService, mapper, paginationHelper, eventPublisher, null, null);
+                inventorySnapshotRepository, stockReservationService, mapper, paginationHelper, eventPublisher, null, null, customerAddressService);
     }
 
     @Transactional
     public CheckoutSessionResponse create(CreateCheckoutSessionRequest request) {
-        CheckoutSession session = create(request.cartId(), request.customerId(), request.shippingFee(), request.installFee(), request.expiresAt());
+        CheckoutSession session = create(request.cartId(), request.customerId(), request.addressId(), request.shippingFee(), request.installFee(), request.expiresAt());
         return mapper.toResponse(session, itemRepository.findByCheckoutSessionId(session.getId()));
     }
 
     @Transactional
-    public CheckoutSession create(UUID cartId, UUID customerId, BigDecimal shippingFee, BigDecimal installFee, OffsetDateTime expiresAt) {
+    public CheckoutSession create(UUID cartId, UUID customerId, UUID addressId, BigDecimal shippingFee, BigDecimal installFee, OffsetDateTime expiresAt) {
         Cart cart = cartService.findActiveCartForUpdate(cartId);
         expireElapsedActiveSession(cart.getId(), OffsetDateTime.now());
         repository.findFirstByCartIdAndStatusInOrderByCreatedAtDesc(cart.getId(), ACTIVE_STATUSES)
@@ -133,17 +142,18 @@ public class CheckoutSessionService {
                             "Active checkout session already exists for cart: " + cart.getId()
                     );
                 });
-        return createSession(cart, customerId, shippingFee, installFee, expiresAt);
+        ResolvedCheckoutContext context = resolveCheckoutContext(cart, customerId, addressId);
+        return createSession(cart, context.customer(), context.shippingAddress(), shippingFee, installFee, expiresAt);
     }
 
     private CheckoutSession createSession(
             Cart cart,
-            UUID customerId,
+            Customer customer,
+            CustomerAddress shippingAddress,
             BigDecimal shippingFee,
             BigDecimal installFee,
             OffsetDateTime expiresAt
     ) {
-        Customer customer = customerId == null ? cart.getCustomer() : customerService.getById(customerId);
         String sessionCode = generateSessionCode();
 
         CheckoutSession session = new CheckoutSession();
@@ -158,6 +168,7 @@ public class CheckoutSessionService {
         session.setTotalAmount(cart.getTotalAmount().add(session.getShippingFee()).add(session.getInstallFee()));
         session.setCouponCode(cart.getCouponCode());
         session.setExpiresAt(expiresAt);
+        applyShippingAddressSnapshot(session, shippingAddress);
         return repository.save(session);
     }
 
@@ -177,12 +188,13 @@ public class CheckoutSessionService {
         Cart lockedCart = cartService.findActiveCartForUpdate(request.cartId());
         OffsetDateTime now = OffsetDateTime.now();
         CheckoutSession activeSession = expireElapsedActiveSession(lockedCart.getId(), now);
+        ResolvedCheckoutContext lockedContext = resolveCheckoutContext(lockedCart, request.customerId(), request.addressId());
         List<CartItem> currentItems = cartService.listItems(lockedCart.getId()).stream()
                 .sorted(Comparator.comparing(item -> item.getSku().getId()))
                 .toList();
 
         if (activeSession != null) {
-            if (!isCompatible(activeSession, lockedCart, currentItems, request)) {
+            if (!isCompatible(activeSession, lockedCart, currentItems, request, lockedContext)) {
                 throw new BusinessException(
                         ErrorCode.ACTIVE_CHECKOUT_SESSION_EXISTS,
                         "An incompatible active checkout session already exists for cart: " + lockedCart.getId()
@@ -208,9 +220,11 @@ public class CheckoutSessionService {
         }
 
         OffsetDateTime expiresAt = request.expiresAt() == null ? OffsetDateTime.now().plusMinutes(15) : request.expiresAt();
+        ResolvedCheckoutContext refreshedContext = resolveCheckoutContext(cart, request.customerId(), request.addressId());
         CheckoutSession session = createSession(
                 cart,
-                request.customerId(),
+                refreshedContext.customer(),
+                refreshedContext.shippingAddress(),
                 request.shippingFee(),
                 request.installFee(),
                 expiresAt
@@ -265,6 +279,41 @@ public class CheckoutSessionService {
     @Transactional(readOnly = true)
     public CheckoutSessionResponse getCheckoutSessionResponseByCode(String sessionCode) {
         return getResponseBySessionCode(sessionCode);
+    }
+
+    @Transactional(readOnly = true)
+    public InternalCheckoutOrderSnapshotResponse getOrderSnapshot(UUID id) {
+        CheckoutSession session = findById(id);
+        List<CheckoutSessionItem> items = itemRepository.findByCheckoutSessionId(session.getId());
+        return new InternalCheckoutOrderSnapshotResponse(
+                session.getId(),
+                session.getSessionCode(),
+                session.getStatus().name(),
+                session.getCart().getId(),
+                session.getCustomer() == null ? null : session.getCustomer().getId(),
+                session.getCustomer() == null ? null : session.getCustomer().getFullName(),
+                session.getCustomer() == null ? null : session.getCustomer().getPhone(),
+                session.getCustomer() == null ? null : session.getCustomer().getEmail(),
+                session.getSubtotalAmount(),
+                session.getDiscountAmount(),
+                session.getShippingFee(),
+                session.getInstallFee(),
+                session.getTotalAmount(),
+                "VND",
+                toAddressResponse(session),
+                session.getReservedUntil(),
+                session.getExpiresAt(),
+                items.stream()
+                        .map(item -> new InternalCheckoutOrderItemResponse(
+                                item.getSku().getId(),
+                                item.getSku().getSkuCode(),
+                                item.getSku().getName(),
+                                item.getQuantity(),
+                                item.getUnitPrice(),
+                                item.getLineTotal()
+                        ))
+                        .toList()
+        );
     }
 
     @Transactional(readOnly = true)
@@ -432,11 +481,10 @@ public class CheckoutSessionService {
             CheckoutSession session,
             Cart cart,
             List<CartItem> cartItems,
-            PrepareCheckoutRequest request
+            PrepareCheckoutRequest request,
+            ResolvedCheckoutContext context
     ) {
-        UUID expectedCustomerId = request.customerId() != null
-                ? request.customerId()
-                : cart.getCustomer() == null ? null : cart.getCustomer().getId();
+        UUID expectedCustomerId = context.customer() == null ? null : context.customer().getId();
         UUID sessionCustomerId = session.getCustomer() == null ? null : session.getCustomer().getId();
         if (!Objects.equals(expectedCustomerId, sessionCustomerId)
                 || !sameAmount(defaultZero(request.shippingFee()), session.getShippingFee())
@@ -449,7 +497,8 @@ public class CheckoutSessionService {
                                 .add(defaultZero(request.installFee())),
                         session.getTotalAmount()
                 )
-                || !Objects.equals(cart.getCouponCode(), session.getCouponCode())) {
+                || !Objects.equals(cart.getCouponCode(), session.getCouponCode())
+                || !sameShippingAddress(session, context.shippingAddress())) {
             return false;
         }
 
@@ -492,6 +541,7 @@ public class CheckoutSessionService {
         String canonicalRequest = String.join("|",
                 request.cartId().toString(),
                 request.customerId() == null ? "" : request.customerId().toString(),
+                request.addressId() == null ? "" : request.addressId().toString(),
                 canonicalAmount(request.shippingFee()),
                 canonicalAmount(request.installFee()),
                 request.expiresAt() == null ? "" : request.expiresAt().toInstant().toString()
@@ -517,6 +567,75 @@ public class CheckoutSessionService {
         return first != null && second != null && first.compareTo(second) == 0;
     }
 
+    private ResolvedCheckoutContext resolveCheckoutContext(Cart cart, UUID customerId, UUID addressId) {
+        Customer customer = customerId == null ? cart.getCustomer() : customerService.getById(customerId);
+        CustomerAddress shippingAddress = customerAddressService.resolveForCheckout(
+                addressId,
+                customer == null ? null : customer.getId()
+        );
+        return new ResolvedCheckoutContext(customer, shippingAddress);
+    }
+
+    private void applyShippingAddressSnapshot(CheckoutSession session, CustomerAddress shippingAddress) {
+        if (shippingAddress == null) {
+            session.setShippingAddressId(null);
+            session.setReceiverName(null);
+            session.setReceiverPhone(null);
+            session.setProvince(null);
+            session.setDistrict(null);
+            session.setWard(null);
+            session.setAddressLine(null);
+            return;
+        }
+        session.setShippingAddressId(shippingAddress.getId());
+        session.setReceiverName(shippingAddress.getReceiverName());
+        session.setReceiverPhone(shippingAddress.getReceiverPhone());
+        session.setProvince(shippingAddress.getProvince());
+        session.setDistrict(shippingAddress.getDistrict());
+        session.setWard(shippingAddress.getWard());
+        session.setAddressLine(shippingAddress.getAddressLine());
+    }
+
+    private boolean sameShippingAddress(CheckoutSession session, CustomerAddress shippingAddress) {
+        if (shippingAddress == null) {
+            return session.getShippingAddressId() == null
+                    && session.getReceiverName() == null
+                    && session.getReceiverPhone() == null
+                    && session.getProvince() == null
+                    && session.getDistrict() == null
+                    && session.getWard() == null
+                    && session.getAddressLine() == null;
+        }
+        return Objects.equals(session.getShippingAddressId(), shippingAddress.getId())
+                && Objects.equals(session.getReceiverName(), shippingAddress.getReceiverName())
+                && Objects.equals(session.getReceiverPhone(), shippingAddress.getReceiverPhone())
+                && Objects.equals(session.getProvince(), shippingAddress.getProvince())
+                && Objects.equals(session.getDistrict(), shippingAddress.getDistrict())
+                && Objects.equals(session.getWard(), shippingAddress.getWard())
+                && Objects.equals(session.getAddressLine(), shippingAddress.getAddressLine());
+    }
+
+    private CheckoutSessionAddressResponse toAddressResponse(CheckoutSession session) {
+        if (session.getShippingAddressId() == null
+                && session.getReceiverName() == null
+                && session.getReceiverPhone() == null
+                && session.getProvince() == null
+                && session.getDistrict() == null
+                && session.getWard() == null
+                && session.getAddressLine() == null) {
+            return null;
+        }
+        return new CheckoutSessionAddressResponse(
+                session.getShippingAddressId(),
+                session.getReceiverName(),
+                session.getReceiverPhone(),
+                session.getProvince(),
+                session.getDistrict(),
+                session.getWard(),
+                session.getAddressLine()
+        );
+    }
+
     private String generateSessionCode() {
         String sessionCode;
         do {
@@ -532,5 +651,11 @@ public class CheckoutSessionService {
 
     private Pageable pageable(Integer page, Integer pageSize) {
         return paginationHelper.pageable(page, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    private record ResolvedCheckoutContext(
+            Customer customer,
+            CustomerAddress shippingAddress
+    ) {
     }
 }

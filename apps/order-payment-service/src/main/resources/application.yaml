@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: order-payment-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/order_payment_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:fitness}
+    password: ${SPRING_RABBITMQ_PASSWORD:fitness}
+    virtual-host: ${SPRING_RABBITMQ_VHOST:fitness_ecommerce}
+
+server:
+  port: ${SERVER_PORT:8082}
+
+app:
+  bootstrap:
+    sample-data:
+      enabled: ${APP_BOOTSTRAP_SAMPLE_DATA_ENABLED:false}
+  pagination:
+    default-page-size: 20
+    max-page-size: 100
+  cors:
+    allowed-origins:
+      - http://localhost:8000
+      - http://localhost:5173
+  messaging:
+    rabbitmq:
+      enabled: ${APP_RABBITMQ_EVENTS_ENABLED:true}
+      publish-interval-ms: ${APP_RABBITMQ_PUBLISH_INTERVAL_MS:60000}
+      exchange: ${APP_RABBITMQ_EVENTS_EXCHANGE:commerce.domain.events}
+      queue: ${APP_RABBITMQ_EVENTS_QUEUE:commerce.domain.events.queue}
+      routing-key-prefix: ${APP_RABBITMQ_EVENTS_ROUTING_PREFIX:commerce}
+      declare-topology: ${APP_RABBITMQ_DECLARE_TOPOLOGY:true}
+  integrations:
+    commerce-core:
+      base-url: ${APP_COMMERCE_CORE_BASE_URL:http://localhost:8081}
+      internal-token: ${APP_INTERNAL_API_TOKEN:change-me-internal-token}

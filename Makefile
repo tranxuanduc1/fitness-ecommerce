@@ -1,4 +1,4 @@
-.PHONY: commerce-core-dev message-broker-start message-broker-stop data-start data-stop commerce-core-build commerce-core-test commerce-core-up commerce-core-restart commerce-core-logs commerce-core-stop build-commerce-core up-commerce-core restart-commerce-core logs-commerce-core stop-commerce-core dev
+.PHONY: commerce-core-dev order-payment-dev message-broker-start message-broker-stop data-start data-stop commerce-core-build commerce-core-test commerce-core-up commerce-core-restart commerce-core-logs commerce-core-stop build-commerce-core up-commerce-core restart-commerce-core logs-commerce-core stop-commerce-core dev
 
 JAVA_HOME := /usr/lib/jvm/java-21-openjdk
 SPRING_DATASOURCE_URL := jdbc:postgresql://localhost:5432/commerce_core_db
@@ -20,6 +20,9 @@ commerce-core-test:
 
 commerce-core-dev:
 	cd apps/commerce-core-service && set -a && . ./.env && set +a && JAVA_HOME=$(JAVA_HOME) ./gradlew bootRun --no-daemon
+
+order-payment-dev:
+	cd apps/order-payment-service && set -a && . ./.env && set +a && JAVA_HOME=$(JAVA_HOME) ./gradlew bootRun --no-daemon
 
 commerce-core-build:
 	docker compose -f $(COMPOSE_FILE) build commerce-core-service
