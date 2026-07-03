@@ -3,40 +3,23 @@ package com.duc.commerce_core_service.event;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Component
 @ConditionalOnProperty(prefix = "app.messaging.rabbitmq", name = "enabled", havingValue = "true")
-public class RabbitMqDomainEventPublisher implements DomainEventPublisher {
+public class RabbitMqDomainEventDispatcher {
 
     private final RabbitTemplate rabbitTemplate;
     private final RabbitMqEventProperties properties;
 
-    public RabbitMqDomainEventPublisher(RabbitTemplate rabbitTemplate, RabbitMqEventProperties properties) {
+    public RabbitMqDomainEventDispatcher(RabbitTemplate rabbitTemplate, RabbitMqEventProperties properties) {
         this.rabbitTemplate = rabbitTemplate;
         this.properties = properties;
     }
 
-    @Override
-    public void publish(DomainEvent event) {
-        if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    send(event);
-                }
-            });
-            return;
-        }
-
-        send(event);
-    }
-
-    private void send(DomainEvent event) {
+    public void send(DomainEvent event, String routingKey) {
         rabbitTemplate.convertAndSend(
                 properties.exchange(),
-                routingKeyFor(event),
+                routingKey,
                 event,
                 message -> {
                     message.getMessageProperties().setHeader("eventId", event.eventId());
@@ -56,14 +39,5 @@ public class RabbitMqDomainEventPublisher implements DomainEventPublisher {
                     return message;
                 }
         );
-    }
-
-    private String routingKeyFor(DomainEvent event) {
-        String prefix = properties.routingKeyPrefix();
-        if (prefix == null || prefix.isBlank()) {
-            return event.eventType();
-        }
-
-        return prefix + "." + event.eventType();
     }
 }

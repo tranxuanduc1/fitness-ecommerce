@@ -11,17 +11,24 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 @Configuration
 @ConditionalOnProperty(prefix = "app.messaging.rabbitmq", name = "enabled", havingValue = "true")
 public class RabbitMqEventConfig {
 
     @Bean
-    public Jackson2JsonMessageConverter jackson2JsonMessageConverter() {
-        ObjectMapper objectMapper = new ObjectMapper()
+    public ObjectMapper eventObjectMapper() {
+        return new ObjectMapper()
                 .findAndRegisterModules()
                 .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE);
-        return new Jackson2JsonMessageConverter(objectMapper);
+    }
+
+    @Bean
+    public Jackson2JsonMessageConverter jackson2JsonMessageConverter(
+            @Qualifier("eventObjectMapper") ObjectMapper eventObjectMapper
+    ) {
+        return new Jackson2JsonMessageConverter(eventObjectMapper);
     }
 
     @Bean
