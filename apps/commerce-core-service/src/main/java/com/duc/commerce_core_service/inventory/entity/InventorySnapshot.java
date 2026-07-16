@@ -26,8 +26,8 @@ public class InventorySnapshot extends BaseEntity {
     @Column(name = "warehouse_code", length = 100)
     private String warehouseCode;
 
-    @Column(name = "d365_stock", nullable = false)
-    private Integer d365Stock = 0;
+    @Column(name = "total_stock", nullable = false)
+    private Integer totalStock = 0;
 
     @Column(name = "reserved_stock", nullable = false)
     private Integer reservedStock = 0;
@@ -40,7 +40,7 @@ public class InventorySnapshot extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
-    private InventorySource source = InventorySource.D365;
+    private InventorySource source = InventorySource.MANUAL;
 
     @Column(name = "synced_at", nullable = false)
     private OffsetDateTime syncedAt;

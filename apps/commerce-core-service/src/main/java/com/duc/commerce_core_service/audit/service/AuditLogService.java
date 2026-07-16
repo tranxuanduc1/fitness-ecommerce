@@ -9,8 +9,6 @@ import com.duc.commerce_core_service.audit.dto.request.CreateAuditLogRequest;
 import com.duc.commerce_core_service.audit.dto.response.AuditLogResponse;
 import com.duc.commerce_core_service.audit.mapper.AuditLogMapper;
 import com.duc.commerce_core_service.audit.repository.AuditLogRepository;
-import com.duc.commerce_core_service.auth.security.AuthenticatedUser;
-import com.duc.commerce_core_service.auth.security.SecurityUtils;
 import com.duc.commerce_core_service.common.exception.ErrorCode;
 import com.duc.commerce_core_service.common.exception.ResourceNotFoundException;
 import com.duc.commerce_core_service.common.pagination.PaginationHelper;
@@ -187,17 +185,11 @@ public class AuditLogService {
         }
 
         public static AuditMetadata fromCurrentRequest() {
-            AuthenticatedUser user = SecurityUtils.currentUserOrNull();
-            AuditActorType actorType = user == null
-                    ? AuditActorType.SYSTEM
-                    : (user.subjectType() == com.duc.commerce_core_service.auth.enums.AuthenticatedSubjectType.ADMIN
-                    ? AuditActorType.ADMIN
-                    : AuditActorType.CUSTOMER);
             HttpServletRequest request = currentRequest();
             return new AuditMetadata(
-                    user == null ? null : user.subjectId(),
-                    user == null ? null : user.email(),
-                    actorType,
+                    null,
+                    null,
+                    AuditActorType.SYSTEM,
                     request == null ? null : firstNonBlank(request.getHeader("X-Forwarded-For"), request.getRemoteAddr()),
                     request == null ? null : request.getHeader("User-Agent")
             );

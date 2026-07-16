@@ -9,7 +9,7 @@ public record InventorySnapshotResponse(
         UUID id,
         UUID skuId,
         String warehouseCode,
-        Integer d365Stock,
+        Integer totalStock,
         Integer reservedStock,
         Integer safetyStock,
         Integer availableStock,

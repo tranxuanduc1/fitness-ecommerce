@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public record AvailabilityResult(
         UUID skuId,
-        int d365Stock,
+        int totalStock,
         int safetyStock,
         int campaignReservedStock,
         int pendingReservedStock,

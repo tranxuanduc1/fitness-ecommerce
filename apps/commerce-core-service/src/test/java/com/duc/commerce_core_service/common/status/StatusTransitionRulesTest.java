@@ -13,7 +13,6 @@ import com.duc.commerce_core_service.product.enums.ProductCommercialStatus;
 import com.duc.commerce_core_service.product.enums.SkuStatus;
 import com.duc.commerce_core_service.promotion.enums.CouponStatus;
 import com.duc.commerce_core_service.promotion.enums.PromotionStatus;
-import com.duc.commerce_core_service.rbac.enums.AdminUserStatus;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -123,13 +122,7 @@ class StatusTransitionRulesTest {
                 allow(ProductCommercialStatus.ACTIVE, ProductCommercialStatus.INACTIVE),
                 allow(ProductCommercialStatus.ACTIVE, ProductCommercialStatus.DELETED),
                 allow(ProductCommercialStatus.INACTIVE, ProductCommercialStatus.ACTIVE),
-                allow(ProductCommercialStatus.INACTIVE, ProductCommercialStatus.DELETED),
-                allow(AdminUserStatus.ACTIVE, AdminUserStatus.INACTIVE),
-                allow(AdminUserStatus.ACTIVE, AdminUserStatus.LOCKED),
-                allow(AdminUserStatus.INACTIVE, AdminUserStatus.ACTIVE),
-                allow(AdminUserStatus.INACTIVE, AdminUserStatus.LOCKED),
-                allow(AdminUserStatus.LOCKED, AdminUserStatus.ACTIVE),
-                allow(AdminUserStatus.LOCKED, AdminUserStatus.INACTIVE)
+                allow(ProductCommercialStatus.INACTIVE, ProductCommercialStatus.DELETED)
         );
     }
 
@@ -147,8 +140,7 @@ class StatusTransitionRulesTest {
                 allow(CouponStatus.EXPIRED, CouponStatus.ACTIVE),
                 allow(VirtualStockRuleStatus.EXPIRED, VirtualStockRuleStatus.ACTIVE),
                 allow(SkuStatus.DELETED, SkuStatus.ACTIVE),
-                allow(ProductCommercialStatus.DELETED, ProductCommercialStatus.ACTIVE),
-                allow(AdminUserStatus.LOCKED, AdminUserStatus.LOCKED)
+                allow(ProductCommercialStatus.DELETED, ProductCommercialStatus.ACTIVE)
         );
     }
 

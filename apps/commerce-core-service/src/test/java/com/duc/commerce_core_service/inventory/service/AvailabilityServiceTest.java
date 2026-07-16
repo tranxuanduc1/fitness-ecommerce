@@ -68,7 +68,7 @@ class AvailabilityServiceTest {
 
         AvailabilityResult result = service.getAvailability(skuId);
 
-        assertThat(result.d365Stock()).isEqualTo(20);
+        assertThat(result.totalStock()).isEqualTo(20);
         assertThat(result.safetyStock()).isEqualTo(4);
         assertThat(result.campaignReservedStock()).isEqualTo(3);
         assertThat(result.pendingReservedStock()).isEqualTo(4);
@@ -144,9 +144,9 @@ class AvailabilityServiceTest {
         return rule;
     }
 
-    private InventorySnapshot snapshot(int d365Stock, int reservedStock, int safetyStock) {
+    private InventorySnapshot snapshot(int totalStock, int reservedStock, int safetyStock) {
         InventorySnapshot snapshot = new InventorySnapshot();
-        snapshot.setD365Stock(d365Stock);
+        snapshot.setTotalStock(totalStock);
         snapshot.setReservedStock(reservedStock);
         snapshot.setSafetyStock(safetyStock);
         return snapshot;

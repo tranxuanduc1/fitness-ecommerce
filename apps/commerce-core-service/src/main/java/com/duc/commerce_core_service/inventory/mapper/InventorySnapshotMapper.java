@@ -12,7 +12,7 @@ public class InventorySnapshotMapper {
                 snapshot.getId(),
                 snapshot.getSku().getId(),
                 snapshot.getWarehouseCode(),
-                snapshot.getD365Stock(),
+                snapshot.getTotalStock(),
                 snapshot.getReservedStock(),
                 snapshot.getSafetyStock(),
                 snapshot.getAvailableStock(),

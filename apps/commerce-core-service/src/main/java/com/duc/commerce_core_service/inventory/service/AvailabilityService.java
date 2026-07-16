@@ -60,7 +60,7 @@ public class AvailabilityService {
                 .values()
                 .stream()
                 .toList();
-        int d365Stock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getD365Stock())).sum();
+        int totalStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getTotalStock())).sum();
         int operationalReservedStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getReservedStock())).sum();
         int operationalSafetyStock = snapshots.stream().mapToInt(snapshot -> defaultZero(snapshot.getSafetyStock())).sum();
         List<VirtualStockRule> activeRules = virtualStockRuleRepository.findBySkuIdAndDeletedAtIsNull(skuId)
@@ -75,13 +75,13 @@ public class AvailabilityService {
                 .sum();
         int campaignReservedStock = activeRules.stream().mapToInt(rule -> defaultZero(rule.getCampaignReservedStock())).sum();
         int pendingReservedStock = stockReservationRepository.sumActiveQuantityBySkuId(skuId, now);
-        int calculatedAvailableStock = d365Stock - operationalReservedStock - safetyStock - campaignReservedStock - pendingReservedStock;
+        int calculatedAvailableStock = totalStock - operationalReservedStock - safetyStock - campaignReservedStock - pendingReservedStock;
         int availableStock = Math.max(0, applyMaxSellableStockCap(calculatedAvailableStock, activeRules));
         AvailabilityStatus status = availableStock > 0 ? AvailabilityStatus.AVAILABLE : AvailabilityStatus.OUT_OF_STOCK;
 
         return new AvailabilityResult(
                 skuId,
-                d365Stock,
+                totalStock,
                 safetyStock,
                 campaignReservedStock,
                 pendingReservedStock,

@@ -58,7 +58,7 @@ public class InventorySnapshotService {
 
     @Transactional
     public InventorySnapshotResponse upsert(UpsertInventorySnapshotRequest request) {
-        return mapper.toResponse(upsert(request.skuId(), request.warehouseCode(), request.d365Stock(),
+        return mapper.toResponse(upsert(request.skuId(), request.warehouseCode(), request.totalStock(),
                 request.reservedStock(), request.safetyStock(), request.source()));
     }
 
@@ -66,7 +66,7 @@ public class InventorySnapshotService {
     public InventorySnapshot upsert(
             UUID skuId,
             String warehouseCode,
-            Integer d365Stock,
+            Integer totalStock,
             Integer reservedStock,
             Integer safetyStock,
             InventorySource source
@@ -77,10 +77,10 @@ public class InventorySnapshotService {
 
         snapshot.setSku(sku);
         snapshot.setWarehouseCode(warehouseCode);
-        snapshot.setD365Stock(defaultZero(d365Stock));
+        snapshot.setTotalStock(defaultZero(totalStock));
         snapshot.setReservedStock(defaultZero(reservedStock));
         snapshot.setSafetyStock(defaultZero(safetyStock));
-        snapshot.setAvailableStock(calculateAvailableStock(snapshot.getD365Stock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
+        snapshot.setAvailableStock(calculateAvailableStock(snapshot.getTotalStock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
         snapshot.setSource(source == null ? InventorySource.MANUAL : source);
         snapshot.setSyncedAt(OffsetDateTime.now());
         InventorySnapshot saved = repository.save(snapshot);
@@ -125,15 +125,15 @@ public class InventorySnapshotService {
                 .map(mapper::toResponse);
     }
 
-    public int calculateAvailableStock(int d365Stock, int reservedStock, int safetyStock) {
-        return Math.max(0, d365Stock - reservedStock - safetyStock);
+    public int calculateAvailableStock(int totalStock, int reservedStock, int safetyStock) {
+        return Math.max(0, totalStock - reservedStock - safetyStock);
     }
 
     @Transactional
     public InventorySnapshot createSnapshot(
             UUID skuId,
             String warehouseCode,
-            Integer d365Stock,
+            Integer totalStock,
             Integer reservedStock,
             Integer safetyStock,
             InventorySource source,
@@ -143,11 +143,11 @@ public class InventorySnapshotService {
         InventorySnapshot snapshot = new InventorySnapshot();
         snapshot.setSku(sku);
         snapshot.setWarehouseCode(warehouseCode);
-        snapshot.setD365Stock(defaultZero(d365Stock));
+        snapshot.setTotalStock(defaultZero(totalStock));
         snapshot.setReservedStock(defaultZero(reservedStock));
         snapshot.setSafetyStock(defaultZero(safetyStock));
-        snapshot.setAvailableStock(calculateAvailableStock(snapshot.getD365Stock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
-        snapshot.setSource(source == null ? InventorySource.D365 : source);
+        snapshot.setAvailableStock(calculateAvailableStock(snapshot.getTotalStock(), snapshot.getReservedStock(), snapshot.getSafetyStock()));
+        snapshot.setSource(source == null ? InventorySource.MANUAL : source);
         snapshot.setSyncedAt(syncedAt == null ? OffsetDateTime.now() : syncedAt);
         InventorySnapshot saved = repository.save(snapshot);
         publish(saved);

@@ -232,7 +232,7 @@ export const resourceConfigs: ResourceConfig[] = [
         name: "source",
         label: "Source",
         type: "select",
-        options: statusOptions(["MANUAL", "D365"]),
+        options: statusOptions(["MANUAL"]),
       },
     ],
     listColumns: [
@@ -295,7 +295,7 @@ export const resourceConfigs: ResourceConfig[] = [
         name: "source",
         label: "Source",
         type: "select",
-        options: statusOptions(["D365", "MANUAL", "SYSTEM"]),
+        options: statusOptions(["MANUAL", "SYSTEM"]),
       },
     ],
     formFields: [
@@ -309,10 +309,10 @@ export const resourceConfigs: ResourceConfig[] = [
         optionValue: "id",
       },
       { name: "warehouseCode", label: "Warehouse Code", type: "input" },
-      { name: "d365Stock", label: "D365 Stock", type: "number" },
+      { name: "totalStock", label: "Total Stock", type: "number" },
       { name: "reservedStock", label: "Reserved Stock", type: "number" },
       { name: "safetyStock", label: "Safety Stock", type: "number" },
-      { name: "source", label: "Source", type: "select", options: statusOptions(["D365", "MANUAL", "SYSTEM"]) },
+      { name: "source", label: "Source", type: "select", options: statusOptions(["MANUAL", "SYSTEM"]) },
     ],
     listColumns: [
       { title: "ID", dataIndex: "id" },

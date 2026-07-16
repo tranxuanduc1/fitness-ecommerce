@@ -64,12 +64,6 @@ public class Order extends BaseEntity {
     @Column(name = "customer_note", columnDefinition = "TEXT")
     private String customerNote;
 
-    @Column(name = "d365_status", length = 50)
-    private String d365Status;
-
-    @Column(name = "d365_sales_order_id", length = 100)
-    private String d365SalesOrderId;
-
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 
@@ -194,22 +188,6 @@ public class Order extends BaseEntity {
 
     public void setCustomerNote(String customerNote) {
         this.customerNote = customerNote;
-    }
-
-    public String getD365Status() {
-        return d365Status;
-    }
-
-    public void setD365Status(String d365Status) {
-        this.d365Status = d365Status;
-    }
-
-    public String getD365SalesOrderId() {
-        return d365SalesOrderId;
-    }
-
-    public void setD365SalesOrderId(String d365SalesOrderId) {
-        this.d365SalesOrderId = d365SalesOrderId;
     }
 
     public OffsetDateTime getCancelledAt() {

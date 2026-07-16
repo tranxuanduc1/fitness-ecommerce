@@ -1,0 +1,7 @@
+UPDATE orders
+SET status = 'PROCESSING'
+WHERE status IN ('PUSHING_TO_D365', 'D365_SYNCED', 'D365_SYNC_FAILED');
+
+ALTER TABLE orders
+    DROP COLUMN IF EXISTS d365_status,
+    DROP COLUMN IF EXISTS d365_sales_order_id;

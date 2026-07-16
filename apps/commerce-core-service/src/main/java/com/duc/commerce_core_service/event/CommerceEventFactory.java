@@ -66,7 +66,7 @@ public class CommerceEventFactory {
         return event("inventory.updated", sku.getSkuCode(),
                 "inventory_updated_" + sku.getSkuCode() + "_" + snapshot.getWarehouseCode() + "_" + snapshot.getSyncedAt(),
                 new InventoryUpdatedData(sku.getId(), sku.getSkuCode(), snapshot.getWarehouseCode(),
-                        snapshot.getD365Stock(), snapshot.getSafetyStock(), snapshot.getReservedStock(),
+                        snapshot.getTotalStock(), snapshot.getSafetyStock(), snapshot.getReservedStock(),
                         snapshot.getAvailableStock(), inStock, inStock ? "IN_STOCK" : "OUT_OF_STOCK",
                         snapshot.getSyncedAt()));
     }

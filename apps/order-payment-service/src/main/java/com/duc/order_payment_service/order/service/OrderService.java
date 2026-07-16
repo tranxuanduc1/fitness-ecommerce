@@ -182,8 +182,6 @@ public class OrderService {
                 order.getGrandTotal(),
                 order.getCurrency(),
                 order.getCustomerNote(),
-                order.getD365Status(),
-                order.getD365SalesOrderId(),
                 order.getCancelledAt(),
                 order.getCompletedAt(),
                 items,

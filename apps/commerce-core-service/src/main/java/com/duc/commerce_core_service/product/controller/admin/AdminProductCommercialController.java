@@ -125,7 +125,7 @@ public class AdminProductCommercialController {
      * Update product commercial basic info.
      *
      * Không cho update productCode ở API này.
-     * Vì productCode là business identifier, sau này còn dùng mapping với SKU/CMS/D365.
+     * Vì productCode là business identifier, sau này còn dùng mapping với SKU/CMS và hệ thống khác.
      *
      * Example:
      * PATCH /api/v1/admin/commerce/products-commercial/{id}

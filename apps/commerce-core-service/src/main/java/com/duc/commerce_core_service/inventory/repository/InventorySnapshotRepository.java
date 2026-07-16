@@ -27,11 +27,11 @@ public interface InventorySnapshotRepository extends JpaRepository<InventorySnap
     boolean existsBySkuIdAndWarehouseCodeAndSourceAndSyncedAt(UUID skuId, String warehouseCode, InventorySource source, java.time.OffsetDateTime syncedAt);
 
     @Query("""
-            SELECT COALESCE(SUM(i.d365Stock), 0)
+            SELECT COALESCE(SUM(i.totalStock), 0)
             FROM InventorySnapshot i
             WHERE i.sku.id = :skuId
             """)
-    int sumD365StockBySkuId(@Param("skuId") UUID skuId);
+    int sumTotalStockBySkuId(@Param("skuId") UUID skuId);
 
     Page<InventorySnapshot> findByWarehouseCode(String warehouseCode, Pageable pageable);
 

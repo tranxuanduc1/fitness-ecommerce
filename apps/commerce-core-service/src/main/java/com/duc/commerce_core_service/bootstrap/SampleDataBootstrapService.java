@@ -203,21 +203,21 @@ public class SampleDataBootstrapService {
                 new ProductSeed("PRD-2026-002", "Cast Iron Kettlebell 12kg", "IronCore", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-003", "Resistance Band Set", "PulseLab", CATEGORY_ACCESSORIES, ProductType.BUNDLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-004", "Yoga Mat Pro Grip", "ZenMove", CATEGORY_RECOVERY, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
-                new ProductSeed("PRD-2026-005", "Foldable Treadmill S1", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.D365, true),
-                new ProductSeed("PRD-2026-006", "Indoor Bike AirFlow", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.INACTIVE, ProductCommercialSource.D365, false),
+                new ProductSeed("PRD-2026-005", "Foldable Treadmill S1", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
+                new ProductSeed("PRD-2026-006", "Indoor Bike AirFlow", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.INACTIVE, ProductCommercialSource.MANUAL, false),
                 new ProductSeed("PRD-2026-007", "Compact Rowing Machine", "CoreFit", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-008", "Foam Roller Recovery", "ZenMove", CATEGORY_RECOVERY, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-009", "Protein Shaker 750ml", "PulseLab", CATEGORY_ACCESSORIES, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
-                new ProductSeed("PRD-2026-010", "Power Bench Adjustable", "IronCore", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.D365, true),
+                new ProductSeed("PRD-2026-010", "Power Bench Adjustable", "IronCore", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-011", "Doorway Pull-up Bar", "CoreFit", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-012", "Speed Rope Pro", "PulseLab", CATEGORY_ACCESSORIES, ProductType.SIMPLE, ProductCommercialStatus.INACTIVE, ProductCommercialSource.MANUAL, false),
                 new ProductSeed("PRD-2026-013", "Ankle Weights Pair", "ZenMove", CATEGORY_ACCESSORIES, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-014", "GripMax Gym Gloves", "Apex", CATEGORY_ACCESSORIES, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
-                new ProductSeed("PRD-2026-015", "Pulse Massage Gun", "CoreFit", CATEGORY_RECOVERY, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.D365, true),
+                new ProductSeed("PRD-2026-015", "Pulse Massage Gun", "CoreFit", CATEGORY_RECOVERY, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-016", "Ab Wheel CoreRoll", "IronCore", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-017", "Balance Board Core", "ZenMove", CATEGORY_RECOVERY, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-018", "Battle Rope 9m", "CoreFit", CATEGORY_STRENGTH, ProductType.SIMPLE, ProductCommercialStatus.INACTIVE, ProductCommercialSource.MANUAL, false),
-                new ProductSeed("PRD-2026-019", "Cycling Helmet Aero", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.D365, true),
+                new ProductSeed("PRD-2026-019", "Cycling Helmet Aero", "Apex", CATEGORY_CARDIO, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true),
                 new ProductSeed("PRD-2026-020", "Smart Body Scale", "PulseLab", CATEGORY_ACCESSORIES, ProductType.SIMPLE, ProductCommercialStatus.ACTIVE, ProductCommercialSource.MANUAL, true)
         );
 
@@ -232,7 +232,7 @@ public class SampleDataBootstrapService {
             product.setStatus(seed.status());
             product.setSource(seed.source());
             product.setSellable(seed.sellable());
-            product.setExternalProductId(seed.source() == ProductCommercialSource.D365 ? "D365-" + seed.productCode() : null);
+            product.setExternalProductId(null);
             products.add(product);
         }
 
@@ -285,7 +285,7 @@ public class SampleDataBootstrapService {
             price.setSalePrice(salePrice);
             price.setEffectiveFrom(now.minusDays(30));
             price.setEffectiveTo(null);
-            price.setSource(skuIndex % 2 == 0 ? PriceSource.D365 : PriceSource.MANUAL);
+            price.setSource(PriceSource.MANUAL);
             price.setSyncedAt(now.minusHours(skuIndex));
             prices.add(price);
         }
@@ -308,11 +308,11 @@ public class SampleDataBootstrapService {
             InventorySnapshot snapshot = new InventorySnapshot();
             snapshot.setSku(sku);
             snapshot.setWarehouseCode(i % 2 == 0 ? "HN-WH" : "HCM-WH");
-            snapshot.setD365Stock(stock);
+            snapshot.setTotalStock(stock);
             snapshot.setReservedStock(reserved);
             snapshot.setSafetyStock(safety);
             snapshot.setAvailableStock(available);
-            snapshot.setSource(i % 2 == 0 ? InventorySource.D365 : InventorySource.SYSTEM);
+            snapshot.setSource(i % 2 == 0 ? InventorySource.SYSTEM : InventorySource.MANUAL);
             snapshot.setSyncedAt(now.minusDays(i % 5).minusHours(i));
             snapshots.add(snapshot);
 

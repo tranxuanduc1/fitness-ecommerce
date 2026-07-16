@@ -19,7 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,7 +52,6 @@ class ProductCommercialApiIT extends PostgresContainerTest {
         ));
 
         String createResponse = mockMvc.perform(post(BASE_URL)
-                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody))
                 .andExpect(status().isCreated())
@@ -71,23 +69,21 @@ class ProductCommercialApiIT extends PostgresContainerTest {
         UUID id = UUID.fromString(data.path("id").asText());
 
         mockMvc.perform(post(BASE_URL)
-                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createBody))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("PRODUCT_CODE_ALREADY_EXISTS"));
 
-        mockMvc.perform(get(BASE_URL + "/{id}", id).with(admin()))
+        mockMvc.perform(get(BASE_URL + "/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.productCode").value("KS-GM-G99"));
 
-        mockMvc.perform(get(BASE_URL + "/code/{productCode}", "KS-GM-G99").with(admin()))
+        mockMvc.perform(get(BASE_URL + "/code/{productCode}", "KS-GM-G99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(id.toString()));
 
         mockMvc.perform(get(BASE_URL)
-                        .with(admin())
                         .param("keyword", "ks-gm")
                         .param("page", "1")
                         .param("page_size", "10"))
@@ -102,7 +98,6 @@ class ProductCommercialApiIT extends PostgresContainerTest {
         ));
 
         mockMvc.perform(patch(BASE_URL + "/{id}", id)
-                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(updateBody))
                 .andExpect(status().isOk())
@@ -110,22 +105,22 @@ class ProductCommercialApiIT extends PostgresContainerTest {
                 .andExpect(jsonPath("$.data.brand").value("New Brand"))
                 .andExpect(jsonPath("$.data.categoryId").value(updatedCategoryId.toString()));
 
-        mockMvc.perform(patch(BASE_URL + "/{id}/deactivate", id).with(admin()))
+        mockMvc.perform(patch(BASE_URL + "/{id}/deactivate", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("INACTIVE"));
 
-        mockMvc.perform(patch(BASE_URL + "/{id}/activate", id).with(admin()))
+        mockMvc.perform(patch(BASE_URL + "/{id}/activate", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
 
-        mockMvc.perform(delete(BASE_URL + "/{id}", id).with(admin()))
+        mockMvc.perform(delete(BASE_URL + "/{id}", id))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get(BASE_URL + "/{id}", id).with(admin()))
+        mockMvc.perform(get(BASE_URL + "/{id}", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("PRODUCT_NOT_FOUND"));
 
-        mockMvc.perform(get(BASE_URL).with(admin()).param("keyword", "KS-GM"))
+        mockMvc.perform(get(BASE_URL).param("keyword", "KS-GM"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalItems").value(0));
     }
@@ -138,21 +133,11 @@ class ProductCommercialApiIT extends PostgresContainerTest {
         ));
 
         mockMvc.perform(post(BASE_URL)
-                        .with(admin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.error.details[0].field").value("productCode"));
-    }
-
-    private org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.UserRequestPostProcessor admin() {
-        return user("admin@example.com").authorities(
-                () -> "PRODUCT_COMMERCIAL_CREATE",
-                () -> "PRODUCT_COMMERCIAL_READ",
-                () -> "PRODUCT_COMMERCIAL_UPDATE",
-                () -> "PRODUCT_COMMERCIAL_DELETE"
-        );
     }
 }

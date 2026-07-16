@@ -24,8 +24,6 @@ public record OrderDetailResponse(
         Long grandTotal,
         String currency,
         String customerNote,
-        String d365Status,
-        String d365SalesOrderId,
         OffsetDateTime cancelledAt,
         OffsetDateTime completedAt,
         List<OrderItemResponse> items,

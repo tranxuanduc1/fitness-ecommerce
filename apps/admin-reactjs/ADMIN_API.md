@@ -420,7 +420,7 @@ Quy ước: `*` là bắt buộc; `?` là tùy chọn/nullable. `positive` là `
 
 | Schema | Fields |
 |---|---|
-| `UpsertInventorySnapshotRequest` | `skuId*: UUID`, `warehouseCode?: string`, `d365Stock?: integer` (non-negative), `reservedStock?: integer` (non-negative), `safetyStock?: integer` (non-negative), `source?: InventorySource` |
+| `UpsertInventorySnapshotRequest` | `skuId*: UUID`, `warehouseCode?: string`, `totalStock?: integer` (non-negative), `reservedStock?: integer` (non-negative), `safetyStock?: integer` (non-negative), `source?: InventorySource` |
 | `CreateVirtualStockRuleRequest` | `skuId*: UUID`, `ruleName*: string`, `safetyStock?: integer` (non-negative), `campaignReservedStock?: integer` (non-negative), `maxSellableStock?: integer` (non-negative), `startsAt?: OffsetDateTime`, `endsAt?: OffsetDateTime` |
 | `UpdateVirtualStockRuleRequest` | Giống create; `skuId` và `ruleName` vẫn bắt buộc |
 | `UpdateVirtualStockRuleStatusRequest` | `status*: VirtualStockRuleStatus` |
@@ -497,7 +497,7 @@ Tất cả field bên dưới nằm trong `data` của `ApiResponse`. Field có 
 | `PriceSummaryResponse` | `currency`, `basePrice`, `salePrice`, `currentPrice`, `effectiveFrom`, `effectiveTo`, `source` |
 | `SkuResponse` | `id`, `productId`, `skuCode`, `barcode`, `name`, `color`, `size`, `status`, `sellable`, `currency`, `basePrice`, `salePrice`, `currentPrice`, `effectiveFrom`, `effectiveTo`, `source`, `createdAt`, `updatedAt` |
 | `SkuWithPriceResponse` | `id`, `productId`, `skuCode`, `barcode`, `name`, `color`, `size`, `status`, `sellable`, `price: PriceSummaryResponse`, `createdAt`, `updatedAt` |
-| `InventorySnapshotResponse` | `id`, `skuId`, `warehouseCode`, `d365Stock`, `reservedStock`, `safetyStock`, `availableStock`, `source`, `syncedAt`, `createdAt`, `updatedAt` |
+| `InventorySnapshotResponse` | `id`, `skuId`, `warehouseCode`, `totalStock`, `reservedStock`, `safetyStock`, `availableStock`, `source`, `syncedAt`, `createdAt`, `updatedAt` |
 | `VirtualStockRuleResponse` | `id`, `skuId`, `ruleName`, `safetyStock`, `campaignReservedStock`, `maxSellableStock`, `startsAt`, `endsAt`, `status`, `createdAt`, `updatedAt` |
 
 ### 15.3 Customer, Cart và Checkout
@@ -531,11 +531,11 @@ Tất cả field bên dưới nằm trong `data` của `ApiResponse`. Field có 
 |---|---|
 | `AuthenticatedSubjectType` | `ADMIN`, `CUSTOMER` |
 | `ProductCommercialStatus` | `ACTIVE`, `INACTIVE`, `DELETED` |
-| `ProductCommercialSource` | `MANUAL`, `D365` |
+| `ProductCommercialSource` | `MANUAL` |
 | `SkuStatus` | `ACTIVE`, `INACTIVE`, `DISCONTINUED`, `DELETED` |
 | `CurrencyCode` | `VND` |
-| `PriceSource` | `MANUAL`, `D365` |
-| `InventorySource` | `D365`, `MANUAL`, `SYSTEM` |
+| `PriceSource` | `MANUAL` |
+| `InventorySource` | `MANUAL`, `SYSTEM` |
 | `VirtualStockRuleStatus` | `ACTIVE`, `INACTIVE`, `EXPIRED` |
 | `CustomerStatus` | `ACTIVE`, `INACTIVE`, `BLOCKED` |
 | `CartStatus` | `ACTIVE`, `CHECKED_OUT`, `EXPIRED` |

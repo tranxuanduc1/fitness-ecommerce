@@ -12,8 +12,8 @@ public record UpsertInventorySnapshotRequest(
 
         String warehouseCode,
 
-        @Min(value = 0, message = "D365 stock must be zero or greater")
-        Integer d365Stock,
+        @Min(value = 0, message = "Total stock must be zero or greater")
+        Integer totalStock,
 
         @Min(value = 0, message = "Reserved stock must be zero or greater")
         Integer reservedStock,

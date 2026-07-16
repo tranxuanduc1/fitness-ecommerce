@@ -49,7 +49,7 @@ public class Price extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "source", nullable = false, length = 50)
-    private PriceSource source = PriceSource.D365;
+    private PriceSource source = PriceSource.MANUAL;
 
     @Column(name = "synced_at", nullable = false)
     private OffsetDateTime syncedAt;
