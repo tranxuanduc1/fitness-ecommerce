@@ -51,7 +51,7 @@ Gọi được: Auth/IAM, content/admin APIs, Commerce Core admin APIs, Order ad
 ```txt
 Sở hữu: user identity, credential, token, session, role, permission, policy
 Không sở hữu: product, cart, order, payment, content
-Gọi được: login, refresh, logout, permission lookup, service token
+Gọi được: register, login, refresh, logout, current user và quản trị RBAC
 ```
 
 ### 3.4 Commerce Core Service

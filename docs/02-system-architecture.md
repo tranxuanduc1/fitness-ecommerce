@@ -70,7 +70,7 @@ Mục tiêu chính:
 - Xác thực user
 - Quản lý identity, token và session
 - Quản lý role, permission và RBAC
-- Cung cấp service-to-service auth nếu cần
+- Phát user JWT để các service tự xác thực bằng public key
 ```
 
 ### 3.4 Commerce Core Service
@@ -127,7 +127,7 @@ Mục tiêu chính:
 ```txt
 Frontend storefront: Next.js, React, TypeScript
 Admin portal: React + refine / Ant Design Pro
-Auth/IAM: Spring Boot hoặc Node.js service tùy team
+Auth/IAM: Go + Chi + GORM + PostgreSQL/pgx
 Commerce Core: Java 21, Spring Boot
 Order & Payment: Java 21, Spring Boot
 Integration: Go

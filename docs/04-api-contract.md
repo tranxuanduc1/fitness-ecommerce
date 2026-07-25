@@ -44,7 +44,7 @@ Idempotency-Key: checkout_session_123
 ## 3. Public API groups
 
 ```txt
-/api/auth/*            -> Auth/IAM
+/api/v1/auth/*         -> Auth/IAM
 /api/admin/*           -> Admin ReactJS BFF / admin APIs
 /api/content/*         -> Admin ReactJS content APIs
 /api/commerce/*        -> Commerce Core
@@ -59,7 +59,6 @@ Idempotency-Key: checkout_session_123
 /api/integrations/*    -> Integration Service
 /api/internal/search/* -> Search Indexer reindex
 /api/internal/notify/* -> async notification dispatch
-/api/internal/auth/*   -> service token or permission lookup nếu cần
 ```
 
 ## 5. API theo service
@@ -67,11 +66,18 @@ Idempotency-Key: checkout_session_123
 ### Auth/IAM
 
 ```txt
-POST /api/auth/login
-POST /api/auth/refresh
-POST /api/auth/logout
-GET  /api/auth/me
-GET  /api/auth/permissions
+POST /api/v1/auth/register
+POST /api/v1/auth/login
+POST /api/v1/auth/refresh
+POST /api/v1/auth/logout
+GET  /api/v1/auth/me
+
+GET|POST          /api/v1/admin/users
+PATCH             /api/v1/admin/users/:id/status
+POST|DELETE       /api/v1/admin/users/:id/roles/:roleId
+GET|POST          /api/v1/admin/roles
+POST|DELETE       /api/v1/admin/roles/:id/permissions/:permissionId
+GET|POST          /api/v1/admin/permissions
 ```
 
 ### Admin ReactJS
